@@ -1,0 +1,25 @@
+{
+  "name": "sagopy",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "clean": "turbo run clean",
+    "db:generate": "pnpm --filter @sagopy/db generate",
+    "db:migrate": "pnpm --filter @sagopy/db migrate",
+    "db:push": "pnpm --filter @sagopy/db push",
+    "db:seed": "pnpm --filter @sagopy/db seed",
+    "db:studio": "pnpm --filter @sagopy/db studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.3"
+  }
+}

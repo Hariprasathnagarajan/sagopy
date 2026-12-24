@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ambient-color: #14b8a6;
+  --ambient-secondary: #0ea5e9;
+  --ambient-warm: #f59e0b;
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.04);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.12);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-strong: rgba(255, 255, 255, 0.22);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #090b0f;
+    color: #f8fafc;
+    min-height: 100%;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--ambient-color) 35%, transparent);
+    color: #f8fafc;
+  }
+}
+
+@layer components {
+  .glass-surface {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-surface-elevated {
+    background: var(--glass-bg-elevated);
+    border: 1px solid var(--glass-border-strong);
+    backdrop-filter: blur(40px) saturate(165%);
+    -webkit-backdrop-filter: blur(40px) saturate(165%);
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+
+  .ambient-mesh {
+    background:
+      radial-gradient(
+        60% 50% at 15% 10%,
+        color-mix(in srgb, var(--ambient-color) 24%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        50% 45% at 88% 18%,
+        color-mix(in srgb, var(--ambient-secondary) 16%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        55% 40% at 50% 96%,
+        color-mix(in srgb, var(--ambient-color) 12%, transparent),
+        transparent 70%
+      ),
+      #090b0f;
+    transition: background 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sagopy-range {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .sagopy-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .sagopy-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 9999px;
+    background: #f8fafc;
+    margin-top: -4px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transition: transform 150ms ease;
+  }
+
+  .sagopy-range:hover::-webkit-slider-thumb {
+    transform: scale(1.18);
+  }
+
+  .sagopy-range::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  .sagopy-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 9999px;
+    background: #f8fafc;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-mesh {
+    transition: none;
+  }
+}

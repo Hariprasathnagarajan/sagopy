@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & framework artifacts
+dist/
+build/
+.next/
+.expo/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Expo prebuild native directories
+android/
+ios/
+
+# Prisma generated client
+packages/db/src/generated/
+
+# Environment files (keep .env.example tracked)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS / Editor / Logs
+.DS_Store
+Thumbs.db
+*.log

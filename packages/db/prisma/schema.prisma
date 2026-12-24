@@ -1,0 +1,152 @@
+// Sagopy — Normalized PostgreSQL Schema (Prisma ORM 7)
+// Ephemeral JioSaavn audio stream URLs are intentionally NOT stored in Postgres;
+// they are resolved on demand via @sagopy/api and cached in Memory/Redis.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AudioQuality {
+  LOW_96
+  MEDIUM_160
+  HIGH_320
+
+  @@map("audio_quality")
+}
+
+enum PlaySource {
+  SEARCH
+  TRENDING
+  PLAYLIST
+  LIKED
+  QUEUE
+  RADIO
+
+  @@map("play_source")
+}
+
+model User {
+  id                String       @id @default(uuid()) @db.Uuid
+  email             String       @unique @db.VarChar(255)
+  username          String       @unique @db.VarChar(50)
+  displayName       String       @map("display_name") @db.VarChar(100)
+  avatarUrl         String?      @map("avatar_url") @db.Text
+  passwordHash      String?      @map("password_hash") @db.Text
+  preferredQuality  AudioQuality @default(HIGH_320) @map("preferred_quality")
+  preferredLanguage String       @default("hindi") @map("preferred_language") @db.VarChar(32)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  playlists        Playlist[]
+  likedSongs       LikedSong[]
+  listeningHistory ListeningHistory[]
+
+  @@index([createdAt(sort: Desc)])
+  @@map("users")
+}
+
+// Canonical catalog snapshot so playlists, likes, and listening history share
+// normalized track metadata without repeating titles/artworks across join tables.
+model Track {
+  id            String   @id @default(uuid()) @db.Uuid
+  jiosaavnId    String   @unique @map("jiosaavn_id") @db.VarChar(64)
+  title         String   @db.VarChar(255)
+  artistName    String   @map("artist_name") @db.VarChar(255)
+  artistsJson   Json?    @map("artists_json")
+  albumId       String?  @map("album_id") @db.VarChar(64)
+  albumName     String?  @map("album_name") @db.VarChar(255)
+  language      String   @default("hindi") @db.VarChar(32)
+  durationSec   Int      @default(0) @map("duration_sec")
+  releaseYear   Int?     @map("release_year")
+  explicit      Boolean  @default(false)
+  hasLyrics     Boolean  @default(false) @map("has_lyrics")
+  imageUrl      String?  @map("image_url") @db.Text
+  imageThumbUrl String?  @map("image_thumb_url") @db.Text
+  accentColor   String?  @map("accent_color") @db.VarChar(7)
+  permalinkUrl  String?  @map("permalink_url") @db.Text
+  lastSyncedAt  DateTime @default(now()) @map("last_synced_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  playlistTracks   PlaylistTrack[]
+  likedBy          LikedSong[]
+  listeningHistory ListeningHistory[]
+
+  @@index([language])
+  @@index([title])
+  @@index([artistName])
+  @@index([lastSyncedAt])
+  @@map("tracks")
+}
+
+model Playlist {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(500)
+  coverUrl    String?  @map("cover_url") @db.Text
+  isPublic    Boolean  @default(false) @map("is_public")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tracks PlaylistTrack[]
+
+  @@index([userId, sortOrder, updatedAt(sort: Desc)])
+  @@index([isPublic, createdAt(sort: Desc)])
+  @@map("playlists")
+}
+
+model PlaylistTrack {
+  id         String   @id @default(uuid()) @db.Uuid
+  playlistId String   @map("playlist_id") @db.Uuid
+  trackId    String   @map("track_id") @db.Uuid
+  position   Int      @default(0)
+  addedAt    DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track    Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, trackId])
+  @@index([playlistId, position])
+  @@index([trackId])
+  @@map("playlist_tracks")
+}
+
+model LikedSong {
+  userId  String   @map("user_id") @db.Uuid
+  trackId String   @map("track_id") @db.Uuid
+  likedAt DateTime @default(now()) @map("liked_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+  @@index([userId, likedAt(sort: Desc)])
+  @@index([trackId])
+  @@map("liked_songs")
+}
+
+model ListeningHistory {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  trackId     String     @map("track_id") @db.Uuid
+  playedAt    DateTime   @default(now()) @map("played_at") @db.Timestamptz(3)
+  listenedSec Int        @default(0) @map("listened_sec")
+  completed   Boolean    @default(false)
+  source      PlaySource @default(SEARCH)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@index([userId, playedAt(sort: Desc)])
+  @@index([trackId, playedAt(sort: Desc)])
+  @@index([userId, trackId, playedAt(sort: Desc)])
+  @@map("listening_history")
+}

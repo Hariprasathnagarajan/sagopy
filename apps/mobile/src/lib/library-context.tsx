@@ -1,0 +1,25 @@
+import { createContext, useContext } from "react";
+import type { MediaItem } from "@sagopy/shared";
+import type { useLikes } from "@/hooks/useLikes";
+import type { usePlaylist } from "@/hooks/usePlaylist";
+import type { useAuth } from "@/hooks/useAuth";
+
+export interface MobileLibraryContextValue {
+  auth: ReturnType<typeof useAuth>;
+  likes: ReturnType<typeof useLikes>;
+  playlists: ReturnType<typeof usePlaylist>;
+  openAuthModal: () => void;
+  promptAddToPlaylist: (item: MediaItem) => void;
+}
+
+export const MobileLibraryContext = createContext<MobileLibraryContextValue | null>(
+  null,
+);
+
+export function useMobileLibrary(): MobileLibraryContextValue {
+  const ctx = useContext(MobileLibraryContext);
+  if (!ctx) {
+    throw new Error("useMobileLibrary must be used inside RootLayout provider");
+  }
+  return ctx;
+}
