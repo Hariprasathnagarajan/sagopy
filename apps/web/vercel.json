@@ -1,0 +1,4 @@
+{
+  "installCommand": "pnpm --dir ../.. install --filter @sagopy/web...",
+  "buildCommand": "cd ../.. && pnpm --filter @sagopy/shared build && pnpm --filter @sagopy/web build"
+}

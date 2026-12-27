@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { FC } from "react";
 import type {
   MediaItem,
   PlaybackRate,
@@ -61,11 +61,11 @@ export interface CustomSearchResultsProps {
  * to swap visuals while keeping hooks, Zustand store, and playback engines untouched.
  */
 export interface CustomSlotRegistry {
-  MediaCard?: ComponentType<CustomMediaCardProps>;
-  VideoCard?: ComponentType<CustomMediaCardProps>;
-  MiniPlayer?: ComponentType<CustomMiniPlayerProps>;
-  VideoPlayer?: ComponentType<CustomVideoPlayerProps>;
-  SearchResults?: ComponentType<CustomSearchResultsProps>;
+  MediaCard?: FC<CustomMediaCardProps>;
+  VideoCard?: FC<CustomMediaCardProps>;
+  MiniPlayer?: FC<CustomMiniPlayerProps>;
+  VideoPlayer?: FC<CustomVideoPlayerProps>;
+  SearchResults?: FC<CustomSearchResultsProps>;
 }
 
 export const customSlots: CustomSlotRegistry = {};

@@ -8,6 +8,7 @@
     "declarationMap": false,
     "sourceMap": false,
     "incremental": true,
+    "typeRoots": ["./node_modules/@types"],
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"]
