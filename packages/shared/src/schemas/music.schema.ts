@@ -6,7 +6,7 @@ export type AudioQuality = z.infer<typeof AudioQualitySchema>;
 export const MediaSourceSchema = z.enum(["online", "local"]);
 export type MediaSource = z.infer<typeof MediaSourceSchema>;
 
-export const MediaTypeSchema = z.enum(["audio", "video"]);
+export const MediaTypeSchema = z.enum(["audio"]);
 export type MediaType = z.infer<typeof MediaTypeSchema>;
 
 export const PlaybackRateSchema = z.union([
@@ -18,9 +18,6 @@ export const PlaybackRateSchema = z.union([
   z.literal(2),
 ]);
 export type PlaybackRate = z.infer<typeof PlaybackRateSchema>;
-
-export const VideoAspectRatioSchema = z.enum(["contain", "cover", "fill"]);
-export type VideoAspectRatio = z.infer<typeof VideoAspectRatioSchema>;
 
 export const ImageVariantSchema = z.object({
   quality: z.enum(["50x50", "150x150", "500x500", "original"]),
@@ -80,7 +77,6 @@ export type Track = z.infer<typeof TrackSchema>;
  * Unified Sagopy media contract shared across:
  * - Online JioSaavn streams (`source: "online", type: "audio"`)
  * - Local device/browser audio (`source: "local", type: "audio"`)
- * - Local device/browser video (`source: "local", type: "video"`)
  */
 export const MediaItemSchema = z.object({
   id: z.string().min(1),

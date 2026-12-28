@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import {
   Clock,
   Disc3,
-  Film,
   Heart,
   Library,
   ListMusic,
@@ -33,9 +32,9 @@ import type { usePlaylist } from "@/hooks/usePlaylist";
 import type { useHistory } from "@/hooks/useHistory";
 
 const QUALITY_OPTIONS: Array<{ value: AudioQuality; label: string; note: string }> = [
-  { value: "96kbps", label: "96 kbps", note: "Data saver" },
+  { value: "96kbps", label: "96 kbps", note: "Saver" },
   { value: "160kbps", label: "160 kbps", note: "Balanced" },
-  { value: "320kbps", label: "320 kbps", note: "High fidelity" },
+  { value: "320kbps", label: "320 kbps", note: "High" },
 ];
 
 export interface ProfileViewProps {
@@ -44,12 +43,11 @@ export interface ProfileViewProps {
   playlists: ReturnType<typeof usePlaylist>;
   history: ReturnType<typeof useHistory>;
   localAudioCount: number;
-  localVideoCount: number;
   loadingTrackId?: string | null;
   onPlayTrack?: (track: LibraryTrack, siblings?: LibraryTrack[]) => void;
   onOpenAuth: () => void;
   onOpenLibrary: (section: "likes" | "playlists" | "history") => void;
-  onNavigateTab: (tab: "stream" | "music" | "videos" | "profile") => void;
+  onNavigateTab: (tab: "stream" | "music" | "profile") => void;
 }
 
 function getInitials(displayName?: string | null, email?: string | null): string {
@@ -67,7 +65,6 @@ export function ProfileView({
   playlists,
   history,
   localAudioCount,
-  localVideoCount,
   loadingTrackId,
   onPlayTrack,
   onOpenAuth,
@@ -84,8 +81,6 @@ export function ProfileView({
     await playlists.createPlaylist({ name: trimmed, isPublic: false });
     setPlaylistName("");
   };
-
-  const totalLocal = localAudioCount + localVideoCount;
 
   return (
     <div className="space-y-6">
@@ -245,22 +240,22 @@ export function ProfileView({
           <GlassCard variant="interactive" className="h-full space-y-2 rounded-3xl p-4 sm:p-5">
             <Disc3 className="h-4 w-4 text-purple-300" />
             <p className="text-2xl font-bold tabular-nums text-white">
-              {totalLocal}
+              {localAudioCount}
             </p>
-            <p className="text-xs text-glass-muted">Local Files</p>
+            <p className="text-xs text-glass-muted">Local Music</p>
           </GlassCard>
         </button>
       </div>
 
-      {/* Streaming Quality & Local Media Shortcuts */}
+      {/* Streaming Quality & Local Audio Shortcut */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <GlassCard variant="subtle" className="space-y-4 rounded-3xl p-5">
           <div>
             <h3 className="text-sm font-semibold text-glass-primary">
-              Streaming Audio Quality
+              Audio Quality
             </h3>
             <p className="mt-0.5 text-xs text-glass-muted">
-              Select preferred JioSaavn bitrate for new streams.
+              Preferred streaming bitrate.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -282,31 +277,23 @@ export function ProfileView({
           </div>
         </GlassCard>
 
-        <GlassCard variant="subtle" className="space-y-4 rounded-3xl p-5">
+        <GlassCard variant="subtle" className="flex flex-col justify-between space-y-4 rounded-3xl p-5">
           <div>
             <h3 className="text-sm font-semibold text-glass-primary">
-              Local Media on This Device
+              Local Music
             </h3>
             <p className="mt-0.5 text-xs text-glass-muted">
-              Files stay strictly inside your browser session with zero uploads.
+              Play MP3, FLAC, WAV, or M4A directly from this device.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div>
             <GlassButton
               size="sm"
               variant="default"
               onClick={() => onNavigateTab("music")}
             >
               <Music2 className="h-3.5 w-3.5" />
-              <span>Music ({localAudioCount})</span>
-            </GlassButton>
-            <GlassButton
-              size="sm"
-              variant="default"
-              onClick={() => onNavigateTab("videos")}
-            >
-              <Film className="h-3.5 w-3.5" />
-              <span>Videos ({localVideoCount})</span>
+              <span>Open Music ({localAudioCount})</span>
             </GlassButton>
           </div>
         </GlassCard>

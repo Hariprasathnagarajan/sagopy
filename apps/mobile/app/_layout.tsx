@@ -1,7 +1,7 @@
 import "../global.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
-import { Slot } from "expo-router";
+import { Alert, Pressable, Text, View } from "react-native";
+import { Slot, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import TrackPlayer from "react-native-track-player";
@@ -10,25 +10,80 @@ import { AmbientGlow } from "@/components/ui/AmbientGlow";
 import { SagopySplash } from "@/components/ui/SagopySplash";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { MiniPlayerBar } from "@/components/player/MiniPlayerBar";
-import { VideoPlayerModal } from "@/components/player/VideoPlayerModal";
 import { createTrackPlayerAdapter } from "@/lib/track-player-adapter";
 import { playbackService } from "@/lib/playback-service";
 import { secureAuthStorage } from "@/lib/secure-storage";
 import { MobileLibraryContext } from "@/lib/library-context";
 import { usePlayer } from "@/hooks/usePlayer";
+import { useLocalMedia } from "@/hooks/useLocalMedia";
 import { useAuth } from "@/hooks/useAuth";
 import { useLikes } from "@/hooks/useLikes";
 import { usePlaylist } from "@/hooks/usePlaylist";
 import { useHistory } from "@/hooks/useHistory";
 
-TrackPlayer.registerPlaybackService(() => playbackService);
+try {
+  TrackPlayer.registerPlaybackService(() => playbackService);
+} catch {
+  // Never crash at module load if playback service is already registered or unavailable.
+}
+
+/**
+ * Root ErrorBoundary so any unexpected JS runtime error renders a readable
+ * recovery screen instead of silently terminating the APK.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "#090b0f",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 24,
+      }}
+    >
+      <Text
+        style={{
+          color: "#f8fafc",
+          fontSize: 18,
+          fontWeight: "700",
+          marginBottom: 8,
+        }}
+      >
+        Sagopy ran into an error
+      </Text>
+      <Text
+        style={{
+          color: "rgba(248,250,252,0.7)",
+          fontSize: 13,
+          textAlign: "center",
+          marginBottom: 20,
+        }}
+      >
+        {error.message || "Unexpected runtime error"}
+      </Text>
+      <Pressable
+        onPress={() => void retry()}
+        style={{
+          backgroundColor: "#14b8a6",
+          borderRadius: 999,
+          paddingHorizontal: 24,
+          paddingVertical: 10,
+        }}
+      >
+        <Text style={{ color: "#061012", fontWeight: "700", fontSize: 14 }}>
+          Try again
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const {
     registerAdapter,
     unregisterAdapter,
     currentItem,
-    isVideoMode,
     isPlaying,
     positionSec,
   } = usePlayer();
@@ -40,10 +95,16 @@ export default function RootLayout() {
   const likes = useLikes(openAuthModal);
   const playlists = usePlaylist(openAuthModal);
   const history = useHistory();
+  const localMedia = useLocalMedia();
+  const { logPlay } = history;
 
   useEffect(() => {
-    useAuthStore.getState().configureStorage(secureAuthStorage);
-    void useAuthStore.getState().hydrate();
+    try {
+      useAuthStore.getState().configureStorage(secureAuthStorage);
+      void useAuthStore.getState().hydrate().catch(() => {});
+    } catch {
+      // Safe fallback to guest mode if Keystore is unavailable.
+    }
   }, []);
 
   useEffect(() => {
@@ -54,7 +115,7 @@ export default function RootLayout() {
   // Auto-log online track plays once playback crosses 10 seconds.
   const loggedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!currentItem || currentItem.source !== "online" || isVideoMode) return;
+    if (!currentItem || currentItem.source !== "online") return;
     if (positionSec < 2) {
       loggedRef.current = null;
       return;
@@ -66,9 +127,9 @@ export default function RootLayout() {
       loggedRef.current !== currentItem.id
     ) {
       loggedRef.current = currentItem.id;
-      void history.logPlay(currentItem, "TRENDING", Math.round(positionSec), false);
+      void logPlay(currentItem, "TRENDING", Math.round(positionSec), false);
     }
-  }, [auth.isAuthenticated, currentItem, history, isPlaying, isVideoMode, positionSec]);
+  }, [auth.isAuthenticated, currentItem, isPlaying, logPlay, positionSec]);
 
   const promptAddToPlaylist = useCallback(
     (item: MediaItem) => {
@@ -77,7 +138,7 @@ export default function RootLayout() {
         return;
       }
       if (playlists.playlists.length === 0) {
-        Alert.alert("No playlists yet", "Create a playlist to save tracks.");
+        Alert.alert("No playlists yet", "Create a playlist in Library first.");
         return;
       }
       Alert.alert(
@@ -98,13 +159,20 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <MobileLibraryContext.Provider
-        value={{ auth, likes, playlists, history, openAuthModal, promptAddToPlaylist }}
+        value={{
+          auth,
+          likes,
+          playlists,
+          history,
+          localMedia,
+          openAuthModal,
+          promptAddToPlaylist,
+        }}
       >
         <StatusBar style="light" />
         <AmbientGlow>
           <Slot />
           <MiniPlayerBar />
-          <VideoPlayerModal />
           <AuthModal
             visible={authVisible}
             onClose={() => setAuthVisible(false)}

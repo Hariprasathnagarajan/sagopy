@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  usePlayerStore,
-  type MediaItem,
-  type Track,
-} from "@sagopy/shared";
+import { usePlayerStore, type MediaItem, type Track } from "@sagopy/shared";
 
 /**
- * Unified UI-agnostic player facade hook for Web.
- * Handles Online Streams, Local Audio, and Local Videos via one Zustand store.
+ * Unified UI-agnostic audio player facade hook for Web.
  */
 export function usePlayer() {
   const currentItem = usePlayerStore((s) => s.currentItem);
@@ -26,10 +21,6 @@ export function usePlayer() {
   const repeatMode = usePlayerStore((s) => s.repeatMode);
   const audioQuality = usePlayerStore((s) => s.audioQuality);
   const playbackRate = usePlayerStore((s) => s.playbackRate);
-  const isVideoMode = usePlayerStore((s) => s.isVideoMode);
-  const isFullscreen = usePlayerStore((s) => s.isFullscreen);
-  const isPip = usePlayerStore((s) => s.isPip);
-  const aspectRatio = usePlayerStore((s) => s.aspectRatio);
   const ambientColor = usePlayerStore((s) => s.ambientColor);
   const error = usePlayerStore((s) => s.error);
 
@@ -44,12 +35,6 @@ export function usePlayer() {
   const setVolume = usePlayerStore((s) => s.setVolume);
   const toggleMute = usePlayerStore((s) => s.toggleMute);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
-  const setAspectRatio = usePlayerStore((s) => s.setAspectRatio);
-  const toggleFullscreen = usePlayerStore((s) => s.toggleFullscreen);
-  const setFullscreen = usePlayerStore((s) => s.setFullscreen);
-  const togglePip = usePlayerStore((s) => s.togglePip);
-  const setPip = usePlayerStore((s) => s.setPip);
-  const closeVideo = usePlayerStore((s) => s.closeVideo);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeatMode = usePlayerStore((s) => s.cycleRepeatMode);
   const setAudioQuality = usePlayerStore((s) => s.setAudioQuality);
@@ -80,10 +65,6 @@ export function usePlayer() {
     repeatMode,
     audioQuality,
     playbackRate,
-    isVideoMode,
-    isFullscreen,
-    isPip,
-    aspectRatio,
     ambientColor,
     error,
     playMedia: (item: MediaItem, nextQueue?: MediaItem[]) =>
@@ -98,12 +79,6 @@ export function usePlayer() {
     setVolume,
     toggleMute,
     setPlaybackRate,
-    setAspectRatio,
-    toggleFullscreen,
-    setFullscreen,
-    togglePip,
-    setPip,
-    closeVideo,
     toggleShuffle,
     cycleRepeatMode,
     setAudioQuality,

@@ -113,7 +113,7 @@ export function LocalMusicView({ localMedia }: LocalMusicViewProps) {
           <GlassButton
             size="sm"
             variant="danger"
-            onClick={() => localMedia.clearByType("audio")}
+            onClick={localMedia.clearAudio}
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Clear all</span>

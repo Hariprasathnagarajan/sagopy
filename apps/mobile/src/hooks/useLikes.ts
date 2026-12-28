@@ -26,6 +26,8 @@ export function useLikes(onAuthRequired?: () => void) {
       const data = await apiRequest<PaginatedLikes>("/api/likes?page=1&limit=100");
       setLikedSongs(data.items);
       setLikedIds(new Set(data.items.map((entry) => entry.track.jiosaavnId)));
+    } catch {
+      // Keep existing state on transient API/network errors.
     } finally {
       setIsLoading(false);
     }

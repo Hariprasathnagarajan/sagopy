@@ -6,7 +6,7 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "backgroundColor": "#090b0f",
     "splash": {
       "backgroundColor": "#090b0f",
@@ -17,14 +17,13 @@
       "bundleIdentifier": "com.sagopy.player",
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
-        "NSPhotoLibraryUsageDescription": "Allow Sagopy to scan and play your local audio and video library."
+        "NSPhotoLibraryUsageDescription": "Allow Sagopy to access your local music library."
       }
     },
     "android": {
       "package": "com.sagopy.player",
       "permissions": [
         "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.READ_MEDIA_VIDEO",
         "android.permission.ACCESS_MEDIA_LOCATION",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.FOREGROUND_SERVICE",
@@ -39,17 +38,10 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Allow Sagopy to access your local music and video files.",
-          "savePhotosPermission": "Allow Sagopy to cache media metadata.",
+          "photosPermission": "Allow Sagopy to scan your local music files.",
+          "savePhotosPermission": "Allow Sagopy to cache audio metadata.",
           "isAccessMediaLocationEnabled": true,
-          "granularPermissions": ["audio", "video"]
-        }
-      ],
-      [
-        "expo-video",
-        {
-          "supportsBackgroundPlayback": false,
-          "supportsPictureInPicture": true
+          "granularPermissions": ["audio"]
         }
       ]
     ],

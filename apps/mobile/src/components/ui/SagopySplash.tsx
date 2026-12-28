@@ -44,50 +44,55 @@ export function SagopySplash({ onComplete }: SagopySplashProps) {
 
   useEffect(() => {
     let cancelled = false;
+    let reduceTimer: ReturnType<typeof setTimeout> | undefined;
 
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduceMotion) => {
-      if (cancelled) return;
-      if (reduceMotion) {
-        scale.setValue(1);
-        logoOpacity.setValue(1);
-        const timer = setTimeout(finish, 400);
-        return () => clearTimeout(timer);
-      }
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((reduceMotion) => {
+        if (cancelled) return;
+        if (reduceMotion) {
+          scale.setValue(1);
+          logoOpacity.setValue(1);
+          reduceTimer = setTimeout(finish, 400);
+          return;
+        }
 
-      Animated.timing(tileRadius, {
-        toValue: 34,
-        duration: 480,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start();
+        Animated.timing(tileRadius, {
+          toValue: 34,
+          duration: 480,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }).start();
 
-      Animated.sequence([
-        Animated.parallel([
-          Animated.spring(scale, {
-            toValue: 1,
-            damping: 18,
-            stiffness: 170,
-            mass: 0.9,
-            useNativeDriver: true,
-          }),
-          Animated.timing(logoOpacity, {
-            toValue: 1,
-            duration: 420,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-          Animated.timing(glowOpacity, {
-            toValue: 0.32,
-            duration: 520,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.delay(520),
-      ]).start(() => {
+        Animated.sequence([
+          Animated.parallel([
+            Animated.spring(scale, {
+              toValue: 1,
+              damping: 18,
+              stiffness: 170,
+              mass: 0.9,
+              useNativeDriver: true,
+            }),
+            Animated.timing(logoOpacity, {
+              toValue: 1,
+              duration: 420,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.timing(glowOpacity, {
+              toValue: 0.32,
+              duration: 520,
+              easing: Easing.out(Easing.quad),
+              useNativeDriver: true,
+            }),
+          ]),
+          Animated.delay(520),
+        ]).start(() => {
+          if (!cancelled) finish();
+        });
+      })
+      .catch(() => {
         if (!cancelled) finish();
       });
-    });
 
     const safetyTimer = setTimeout(() => {
       if (!cancelled) finish();
@@ -95,6 +100,7 @@ export function SagopySplash({ onComplete }: SagopySplashProps) {
 
     return () => {
       cancelled = true;
+      if (reduceTimer) clearTimeout(reduceTimer);
       clearTimeout(safetyTimer);
     };
   }, []);

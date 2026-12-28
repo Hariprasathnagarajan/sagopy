@@ -31,12 +31,9 @@ export function useSearch(debounceMs = 300, limit = 20) {
       setError(null);
 
       try {
-        const url = new URL(`${API_BASE_URL}/api/search`);
-        url.searchParams.set("q", trimmed);
-        url.searchParams.set("page", String(page));
-        url.searchParams.set("limit", String(limit));
+        const url = `${API_BASE_URL}/api/search?q=${encodeURIComponent(trimmed)}&page=${encodeURIComponent(String(page))}&limit=${encodeURIComponent(String(limit))}`;
 
-        const response = await fetch(url.toString(), {
+        const response = await fetch(url, {
           signal: controller.signal,
         });
         const payload = (await response.json()) as ApiResponse<SearchResult>;

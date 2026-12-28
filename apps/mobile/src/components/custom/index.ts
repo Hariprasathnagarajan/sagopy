@@ -1,10 +1,5 @@
 import type { ComponentType } from "react";
-import type {
-  MediaItem,
-  PlaybackRate,
-  SearchResult,
-  VideoAspectRatio,
-} from "@sagopy/shared";
+import type { MediaItem, SearchResult } from "@sagopy/shared";
 
 export interface CustomMobileMediaRowProps {
   item: MediaItem;
@@ -23,15 +18,6 @@ export interface CustomMobileMiniPlayerProps {
   onPrevious: () => void;
 }
 
-export interface CustomMobileVideoPlayerProps {
-  item: MediaItem;
-  playbackRate: PlaybackRate;
-  aspectRatio: VideoAspectRatio;
-  onClose: () => void;
-  onSetPlaybackRate: (rate: PlaybackRate) => void;
-  onSetAspectRatio: (ratio: VideoAspectRatio) => void;
-}
-
 export interface CustomMobileSearchResultsProps {
   result: SearchResult | null;
   isLoading: boolean;
@@ -41,9 +27,7 @@ export interface CustomMobileSearchResultsProps {
 
 export interface MobileCustomSlotRegistry {
   MediaRow?: ComponentType<CustomMobileMediaRowProps>;
-  VideoCard?: ComponentType<CustomMobileMediaRowProps>;
   MiniPlayer?: ComponentType<CustomMobileMiniPlayerProps>;
-  VideoPlayer?: ComponentType<CustomMobileVideoPlayerProps>;
   SearchResults?: ComponentType<CustomMobileSearchResultsProps>;
 }
 

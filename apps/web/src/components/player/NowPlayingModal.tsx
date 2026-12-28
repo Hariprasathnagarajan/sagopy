@@ -70,7 +70,7 @@ export function NowPlayingModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose, open, player]);
 
-  if (!open || !item || player.isVideoMode) return null;
+  if (!open || !item) return null;
 
   const liked = isLiked?.(item) ?? false;
   const maxDuration = Math.max(1, player.durationSec);

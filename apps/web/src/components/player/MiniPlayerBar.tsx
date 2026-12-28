@@ -52,7 +52,7 @@ export function MiniPlayerBar({
   const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false);
   const item = player.currentItem;
 
-  if (!item || player.isVideoMode) return null;
+  if (!item) return null;
 
   if (customSlots.MiniPlayer) {
     const CustomMini = customSlots.MiniPlayer;

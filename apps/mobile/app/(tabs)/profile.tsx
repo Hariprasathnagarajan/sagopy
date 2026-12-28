@@ -30,14 +30,11 @@ export default function ProfileScreen() {
       >
         <View className="mb-4 mt-2">
           <Text className="text-xl font-bold text-glass-primary">Profile</Text>
-          <Text className="text-xs text-glass-muted">
-            Account, stats, and streaming quality
-          </Text>
         </View>
 
         <GlassCard variant="elevated" className="mb-4 items-center gap-3 rounded-3xl p-6">
-          <View className="h-20 w-20 items-center justify-center rounded-full border border-white/25 bg-white/10">
-            <Text className="text-2xl font-bold text-white">
+          <View className="items-center justify-center rounded-full border border-white/25 bg-white/10" style={{ width: 72, height: 72 }}>
+            <Text className="text-xl font-bold text-white">
               {library.auth.isAuthenticated && user
                 ? getInitials(user.displayName, user.email)
                 : "SG"}
@@ -45,15 +42,15 @@ export default function ProfileScreen() {
           </View>
 
           <View className="items-center gap-1">
-            <Text className="text-xl font-bold text-glass-primary">
+            <Text className="text-lg font-bold text-glass-primary">
               {library.auth.isAuthenticated && user
                 ? user.displayName
-                : "Guest Listener"}
+                : "Guest"}
             </Text>
             <Text className="text-xs text-glass-secondary">
               {library.auth.isAuthenticated && user
                 ? user.email
-                : "Sign in to sync your library across Web & Mobile"}
+                : "Sign in to sync likes & playlists"}
             </Text>
           </View>
 
@@ -67,20 +64,24 @@ export default function ProfileScreen() {
           ) : (
             <Pressable
               onPress={library.openAuthModal}
-              className="mt-1 rounded-full bg-accent px-6 py-2.5"
+              className="mt-1 rounded-full bg-accent px-6 py-2"
             >
-              <Text className="text-xs font-semibold text-canvas">
-                Sign in / Create Account
-              </Text>
+              <Text className="text-xs font-semibold text-canvas">Sign in</Text>
             </Pressable>
           )}
         </GlassCard>
 
         <View className="mb-4 flex-row gap-2.5">
-          <Pressable
-            onPress={() => router.push("/(tabs)/library")}
-            className="flex-1"
-          >
+          <Pressable onPress={() => router.push("/(tabs)/library")} className="flex-1">
+            <GlassCard variant="subtle" className="items-center rounded-2xl p-3.5">
+              <Text className="text-lg font-bold text-white">
+                {library.localMedia.audioItems.length}
+              </Text>
+              <Text className="text-[11px] text-glass-muted">Local</Text>
+            </GlassCard>
+          </Pressable>
+
+          <Pressable onPress={() => router.push("/(tabs)/library")} className="flex-1">
             <GlassCard variant="subtle" className="items-center rounded-2xl p-3.5">
               <Text className="text-lg font-bold text-white">
                 {library.auth.isAuthenticated
@@ -91,10 +92,7 @@ export default function ProfileScreen() {
             </GlassCard>
           </Pressable>
 
-          <Pressable
-            onPress={() => router.push("/(tabs)/library")}
-            className="flex-1"
-          >
+          <Pressable onPress={() => router.push("/(tabs)/library")} className="flex-1">
             <GlassCard variant="subtle" className="items-center rounded-2xl p-3.5">
               <Text className="text-lg font-bold text-white">
                 {library.auth.isAuthenticated
@@ -104,31 +102,12 @@ export default function ProfileScreen() {
               <Text className="text-[11px] text-glass-muted">Playlists</Text>
             </GlassCard>
           </Pressable>
-
-          <Pressable
-            onPress={() => router.push("/(tabs)/library")}
-            className="flex-1"
-          >
-            <GlassCard variant="subtle" className="items-center rounded-2xl p-3.5">
-              <Text className="text-lg font-bold text-white">
-                {library.auth.isAuthenticated
-                  ? library.history.history.length
-                  : "—"}
-              </Text>
-              <Text className="text-[11px] text-glass-muted">History</Text>
-            </GlassCard>
-          </Pressable>
         </View>
 
         <GlassCard variant="subtle" className="gap-3 rounded-3xl p-5">
-          <View>
-            <Text className="text-sm font-semibold text-glass-primary">
-              Streaming Audio Quality
-            </Text>
-            <Text className="text-xs text-glass-muted">
-              Preferred JioSaavn bitrate for new streams
-            </Text>
-          </View>
+          <Text className="text-sm font-semibold text-glass-primary">
+            Audio Quality
+          </Text>
           <View className="flex-row gap-2">
             {QUALITIES.map((quality) => {
               const selected = player.audioQuality === quality;

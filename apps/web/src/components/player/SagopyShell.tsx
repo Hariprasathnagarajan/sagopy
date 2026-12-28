@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Film, Library, Music2, Radio, User } from "lucide-react";
+import { Library, Music2, Radio, User } from "lucide-react";
 import { cn, usePlayerStore, type LibraryTrack } from "@sagopy/shared";
 import { LiquidNavbar, type LiquidNavItem } from "@/components/ui/liquid-glass-navbar";
 import { GlassButton } from "@/components/ui/glass-button";
@@ -16,18 +16,16 @@ import { usePlaylist } from "@/hooks/usePlaylist";
 import { useHistory } from "@/hooks/useHistory";
 import { StreamView } from "./StreamView";
 import { LocalMusicView } from "./LocalMusicView";
-import { LocalVideosView } from "./LocalVideosView";
 import { ProfileView } from "./ProfileView";
 import { LibrarySidebar } from "./LibrarySidebar";
 import { MiniPlayerBar } from "./MiniPlayerBar";
 import { NowPlayingModal } from "./NowPlayingModal";
 import { QueueDrawer } from "./QueueDrawer";
-import { VideoPlayerModal } from "./VideoPlayerModal";
 import { LibraryDrawer, type LibrarySection } from "./LibraryDrawer";
 
-type TabKey = "stream" | "music" | "videos" | "profile";
+type TabKey = "stream" | "music" | "profile";
 
-const TAB_KEYS: TabKey[] = ["stream", "music", "videos", "profile"];
+const TAB_KEYS: TabKey[] = ["stream", "music", "profile"];
 
 const NAV_ITEMS: LiquidNavItem[] = [
   {
@@ -39,11 +37,6 @@ const NAV_ITEMS: LiquidNavItem[] = [
     label: "Music",
     icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
     fx: "drop",
-  },
-  {
-    label: "Videos",
-    icon: <Film className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-    fx: "spin",
   },
   {
     label: "Profile",
@@ -97,13 +90,13 @@ export function SagopyShell() {
   const likes = useLikes(openAuth);
   const playlists = usePlaylist(openAuth);
   const history = useHistory();
+  const { logPlay } = history;
   const {
     registerAdapter,
     unregisterAdapter,
     playMedia,
     audioQuality,
     currentItem,
-    isVideoMode,
     positionSec,
     isPlaying,
   } = usePlayer();
@@ -117,7 +110,7 @@ export function SagopyShell() {
   // Auto-log online track plays once playback crosses 10 seconds (deduped per track session).
   const loggedItemRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!currentItem || currentItem.source !== "online" || isVideoMode) return;
+    if (!currentItem || currentItem.source !== "online") return;
     if (positionSec < 2) {
       loggedItemRef.current = null;
       return;
@@ -129,9 +122,9 @@ export function SagopyShell() {
       loggedItemRef.current !== currentItem.id
     ) {
       loggedItemRef.current = currentItem.id;
-      void history.logPlay(currentItem, "TRENDING", Math.round(positionSec), false);
+      void logPlay(currentItem, "TRENDING", Math.round(positionSec), false);
     }
-  }, [auth.isAuthenticated, currentItem, history, isPlaying, isVideoMode, positionSec]);
+  }, [auth.isAuthenticated, currentItem, isPlaying, logPlay, positionSec]);
 
   const handlePlayLibraryTrack = useCallback(
     async (track: LibraryTrack, siblings?: LibraryTrack[]) => {
@@ -150,7 +143,7 @@ export function SagopyShell() {
           });
         }
       } catch {
-        // Errors are surfaced via player/toast if network drops; keep UI responsive.
+        // Keep UI responsive on transient network lookup errors.
       } finally {
         setLoadingTrackId((prev) => (prev === track.jiosaavnId ? null : prev));
       }
@@ -167,7 +160,7 @@ export function SagopyShell() {
     [handlePlayLibraryTrack],
   );
 
-  const showMiniPlayer = Boolean(currentItem && !isVideoMode);
+  const showMiniPlayer = Boolean(currentItem);
 
   return (
     <div className="relative min-h-screen w-full">
@@ -179,14 +172,9 @@ export function SagopyShell() {
             className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0b1017]/55 py-1.5 pl-1.5 pr-4 shadow-[0_10px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl transition hover:border-white/25 hover:bg-[#0b1017]/75"
           >
             <SagopyMark />
-            <div className="text-left">
-              <p className="text-sm font-semibold leading-tight tracking-tight text-white">
-                Sagopy
-              </p>
-              <p className="hidden text-[10px] leading-tight text-glass-muted xl:block">
-                Hybrid Liquid Player
-              </p>
-            </div>
+            <span className="text-sm font-semibold tracking-tight text-white">
+              Sagopy
+            </span>
           </button>
 
           <div className="pointer-events-auto flex items-center gap-2">
@@ -240,14 +228,13 @@ export function SagopyShell() {
           showMiniPlayer ? "pb-48 md:pb-36" : "pb-28 md:pb-14",
         )}
       >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[264px_minmax(0,1fr)]">
           <LibrarySidebar
             isAuthenticated={auth.isAuthenticated}
             likes={likes}
             playlists={playlists}
             history={history}
             localAudioCount={localMedia.audioItems.length}
-            localVideoCount={localMedia.videoItems.length}
             onOpenLibrary={openLibrary}
             onOpenAuth={openAuth}
             onSelectTab={setActiveTab}
@@ -266,7 +253,6 @@ export function SagopyShell() {
               />
             )}
             {activeTab === "music" && <LocalMusicView localMedia={localMedia} />}
-            {activeTab === "videos" && <LocalVideosView localMedia={localMedia} />}
             {activeTab === "profile" && (
               <ProfileView
                 auth={auth}
@@ -274,7 +260,6 @@ export function SagopyShell() {
                 playlists={playlists}
                 history={history}
                 localAudioCount={localMedia.audioItems.length}
-                localVideoCount={localMedia.videoItems.length}
                 loadingTrackId={loadingTrackId}
                 onPlayTrack={(track, siblings) =>
                   void handlePlayLibraryTrack(track, siblings)
@@ -312,7 +297,6 @@ export function SagopyShell() {
         onRequireAuth={openAuth}
       />
       <QueueDrawer open={queueOpen} onClose={() => setQueueOpen(false)} />
-      <VideoPlayerModal />
       <LibraryDrawer
         open={libraryOpen}
         initialSection={librarySection}

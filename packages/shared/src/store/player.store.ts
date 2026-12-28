@@ -8,7 +8,6 @@ import {
   type PlayerEngineAdapter,
   type RepeatMode,
   type Track,
-  type VideoAspectRatio,
 } from "../types/index.js";
 
 export interface PlayerState {
@@ -28,10 +27,6 @@ export interface PlayerState {
   repeatMode: RepeatMode;
   audioQuality: AudioQuality;
   playbackRate: PlaybackRate;
-  isVideoMode: boolean;
-  isFullscreen: boolean;
-  isPip: boolean;
-  aspectRatio: VideoAspectRatio;
   ambientColor: string;
   error: string | null;
   adapter: PlayerEngineAdapter | null;
@@ -49,12 +44,6 @@ export interface PlayerState {
   setVolume: (volume: number) => Promise<void>;
   toggleMute: () => Promise<void>;
   setPlaybackRate: (rate: PlaybackRate) => Promise<void>;
-  setAspectRatio: (ratio: VideoAspectRatio) => void;
-  toggleFullscreen: () => void;
-  setFullscreen: (value: boolean) => void;
-  togglePip: () => void;
-  setPip: (value: boolean) => void;
-  closeVideo: () => Promise<void>;
   toggleShuffle: () => void;
   cycleRepeatMode: () => void;
   setAudioQuality: (quality: AudioQuality) => void;
@@ -98,10 +87,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   repeatMode: "off",
   audioQuality: "320kbps",
   playbackRate: 1,
-  isVideoMode: false,
-  isFullscreen: false,
-  isPip: false,
-  aspectRatio: "contain",
   ambientColor: DEFAULT_AMBIENT_COLOR,
   error: null,
   adapter: null,
@@ -112,38 +97,41 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       void existing.destroy();
     }
 
-    void adapter.init({
-      onProgress: ({ positionSec, bufferedSec, durationSec }) => {
-        // Ignore background audio progress updates when actively watching a video.
-        if (get().isVideoMode) return;
-        set({
-          positionSec: Math.max(0, positionSec),
-          bufferedSec: Math.max(0, bufferedSec),
-          durationSec: Math.max(0, durationSec),
-        });
-      },
-      onStateChange: ({ isPlaying, isBuffering }) => {
-        if (get().isVideoMode) return;
-        set({ isPlaying, isBuffering });
-      },
-      onTrackEnded: () => {
-        if (get().isVideoMode) return;
-        void get().playNext(true);
-      },
-      onError: (err) => {
-        if (get().isVideoMode) return;
-        set({
-          error: err.message || "Audio playback failed",
-          isPlaying: false,
-          isBuffering: false,
-        });
-      },
+    void Promise.resolve(
+      adapter.init({
+        onProgress: ({ positionSec, bufferedSec, durationSec }) => {
+          set({
+            positionSec: Math.max(0, positionSec),
+            bufferedSec: Math.max(0, bufferedSec),
+            durationSec: Math.max(0, durationSec),
+          });
+        },
+        onStateChange: ({ isPlaying, isBuffering }) => {
+          set({ isPlaying, isBuffering });
+        },
+        onTrackEnded: () => {
+          void get().playNext(true);
+        },
+        onError: (err) => {
+          set({
+            error: err.message || "Audio playback failed",
+            isPlaying: false,
+            isBuffering: false,
+          });
+        },
+      }),
+    ).catch((err) => {
+      set({
+        error: err instanceof Error ? err.message : "Audio engine init failed",
+      });
     });
 
     const { volume, isMuted, playbackRate } = get();
-    void adapter.setVolume(volume);
-    void adapter.setMuted(isMuted);
-    void adapter.setPlaybackRate?.(playbackRate);
+    void Promise.resolve(adapter.setVolume(volume)).catch(() => {});
+    void Promise.resolve(adapter.setMuted(isMuted)).catch(() => {});
+    if (adapter.setPlaybackRate) {
+      void Promise.resolve(adapter.setPlaybackRate(playbackRate)).catch(() => {});
+    }
     set({ adapter });
   },
 
@@ -166,7 +154,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       index = updatedQueue.length - 1;
     }
 
-    const isVideo = item.type === "video";
     const resolvedUri = resolveMediaUri(item, audioQuality);
 
     set({
@@ -177,22 +164,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       positionSec: 0,
       bufferedSec: 0,
       durationSec: item.duration,
-      isVideoMode: isVideo,
-      isFullscreen: isVideo ? get().isFullscreen : false,
-      isPip: isVideo ? get().isPip : false,
       ambientColor: item.accentColor || DEFAULT_AMBIENT_COLOR,
-      error: resolvedUri ? null : "No playable media URI available",
-      isBuffering: Boolean(resolvedUri && !isVideo && adapter),
+      error: resolvedUri ? null : "No playable audio URI available",
+      isBuffering: Boolean(resolvedUri && adapter),
     });
-
-    if (isVideo) {
-      // Pause background audio adapter so audio + video never overlap.
-      if (adapter) {
-        await adapter.pause();
-      }
-      set({ isPlaying: Boolean(resolvedUri), isBuffering: false });
-      return;
-    }
 
     if (!resolvedUri || !adapter) {
       set({ isPlaying: false, isBuffering: false });
@@ -207,7 +182,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({
         isPlaying: false,
         isBuffering: false,
-        error: err instanceof Error ? err.message : "Failed to load media",
+        error: err instanceof Error ? err.message : "Failed to load audio",
       });
     }
   },
@@ -231,17 +206,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   pause: async () => {
-    const { adapter, isVideoMode } = get();
-    if (!isVideoMode && adapter) {
+    const { adapter } = get();
+    if (adapter) {
       await adapter.pause();
     }
     set({ isPlaying: false });
   },
 
   resume: async () => {
-    const { adapter, currentItem, isVideoMode } = get();
+    const { adapter, currentItem } = get();
     if (!currentItem) return;
-    if (!isVideoMode && adapter) {
+    if (adapter) {
       await adapter.play();
     }
     set({ isPlaying: true, error: null });
@@ -303,9 +278,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   seek: async (positionSec) => {
-    const { adapter, durationSec, isVideoMode } = get();
+    const { adapter, durationSec } = get();
     const clamped = clamp(positionSec, 0, Math.max(durationSec, positionSec));
-    if (!isVideoMode && adapter) {
+    if (adapter) {
       await adapter.seek(clamped);
     }
     set({ positionSec: clamped });
@@ -331,35 +306,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   setPlaybackRate: async (playbackRate) => {
-    const { adapter, isVideoMode } = get();
-    if (!isVideoMode && adapter?.setPlaybackRate) {
+    const { adapter } = get();
+    if (adapter?.setPlaybackRate) {
       await adapter.setPlaybackRate(playbackRate);
     }
     set({ playbackRate });
-  },
-
-  setAspectRatio: (aspectRatio) => set({ aspectRatio }),
-
-  toggleFullscreen: () =>
-    set((state) => ({ isFullscreen: !state.isFullscreen })),
-
-  setFullscreen: (isFullscreen) => set({ isFullscreen }),
-
-  togglePip: () => set((state) => ({ isPip: !state.isPip })),
-
-  setPip: (isPip) => set({ isPip }),
-
-  closeVideo: async () => {
-    set({
-      isVideoMode: false,
-      isFullscreen: false,
-      isPip: false,
-      isPlaying: false,
-      currentItem: null,
-      currentTrack: null,
-      positionSec: 0,
-      durationSec: 0,
-    });
   },
 
   toggleShuffle: () => set((state) => ({ isShuffled: !state.isShuffled })),

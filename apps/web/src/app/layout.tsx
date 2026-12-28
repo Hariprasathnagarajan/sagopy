@@ -11,9 +11,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Sagopy — Hybrid Media Player",
+  title: "Sagopy — Liquid Glass Music Player",
   description:
-    "Stream music via JioSaavn proxy and play local audio and video files in one glassy cross-platform player.",
+    "Stream music and play your local audio files in one minimal liquid glass player.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

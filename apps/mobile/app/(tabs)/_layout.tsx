@@ -33,7 +33,7 @@ export default function TabsLayout() {
           left: 16,
           right: 16,
           bottom: 14,
-          height: 62,
+          height: 60,
           borderRadius: 24,
           borderTopWidth: 1,
           borderWidth: 1,
@@ -63,20 +63,6 @@ export default function TabsLayout() {
         options={{
           title: "Stream",
           tabBarIcon: ({ focused }) => <TabGlyph label="◉" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="music"
-        options={{
-          title: "Music",
-          tabBarIcon: ({ focused }) => <TabGlyph label="♪" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="videos"
-        options={{
-          title: "Videos",
-          tabBarIcon: ({ focused }) => <TabGlyph label="▶" focused={focused} />,
         }}
       />
       <Tabs.Screen

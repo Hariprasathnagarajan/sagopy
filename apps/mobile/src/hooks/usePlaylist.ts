@@ -25,6 +25,8 @@ export function usePlaylist(onAuthRequired?: () => void) {
     try {
       const data = await apiRequest<PlaylistSummary[]>("/api/playlists");
       setPlaylists(data);
+    } catch {
+      // Keep existing playlists on transient API/network errors.
     } finally {
       setIsLoading(false);
     }
@@ -33,6 +35,26 @@ export function usePlaylist(onAuthRequired?: () => void) {
   useEffect(() => {
     void refresh();
   }, [isAuthenticated, refresh]);
+
+  const fetchPlaylistDetail = useCallback(
+    async (id: string): Promise<PlaylistDetail | null> => {
+      if (!useAuthStore.getState().isAuthenticated) {
+        onAuthRequired?.();
+        return null;
+      }
+      setIsLoading(true);
+      try {
+        const detail = await apiRequest<PlaylistDetail>(`/api/playlists/${id}`);
+        setActivePlaylist(detail);
+        return detail;
+      } catch {
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [onAuthRequired],
+  );
 
   const createPlaylist = useCallback(
     async (input: CreatePlaylistInput): Promise<PlaylistSummary | null> => {
@@ -88,12 +110,21 @@ export function usePlaylist(onAuthRequired?: () => void) {
         onAuthRequired?.();
         return;
       }
+      if (activePlaylist?.id === playlistId) {
+        setActivePlaylist({
+          ...activePlaylist,
+          tracks: activePlaylist.tracks.filter(
+            (entry) => entry.track.id !== trackId,
+          ),
+          trackCount: Math.max(0, activePlaylist.trackCount - 1),
+        });
+      }
       await apiRequest(`/api/playlists/${playlistId}/tracks/${trackId}`, {
         method: "DELETE",
       });
       void refresh();
     },
-    [onAuthRequired, refresh],
+    [activePlaylist, onAuthRequired, refresh],
   );
 
   const deletePlaylist = useCallback(
@@ -104,13 +135,14 @@ export function usePlaylist(onAuthRequired?: () => void) {
       }
       const prev = playlists;
       setPlaylists((list) => list.filter((item) => item.id !== playlistId));
+      if (activePlaylist?.id === playlistId) setActivePlaylist(null);
       try {
         await apiRequest(`/api/playlists/${playlistId}`, { method: "DELETE" });
       } catch {
         setPlaylists(prev);
       }
     },
-    [onAuthRequired, playlists],
+    [activePlaylist?.id, onAuthRequired, playlists],
   );
 
   return {
@@ -119,6 +151,7 @@ export function usePlaylist(onAuthRequired?: () => void) {
     setActivePlaylist,
     isLoading,
     refresh,
+    fetchPlaylistDetail,
     createPlaylist,
     addTrackToPlaylist,
     removeTrackFromPlaylist,

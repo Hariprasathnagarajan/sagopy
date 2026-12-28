@@ -12,7 +12,7 @@ export function MiniPlayerBar() {
   const library = useMobileLibrary();
   const item = player.currentItem;
 
-  if (!item || player.isVideoMode) return null;
+  if (!item) return null;
 
   if (mobileCustomSlots.MiniPlayer) {
     const CustomMini = mobileCustomSlots.MiniPlayer;

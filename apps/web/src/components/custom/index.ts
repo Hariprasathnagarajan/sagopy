@@ -1,10 +1,5 @@
 import type { FC } from "react";
-import type {
-  MediaItem,
-  PlaybackRate,
-  SearchResult,
-  VideoAspectRatio,
-} from "@sagopy/shared";
+import type { MediaItem, SearchResult } from "@sagopy/shared";
 
 export interface CustomMediaCardProps {
   item: MediaItem;
@@ -35,19 +30,6 @@ export interface CustomMiniPlayerProps {
   onCycleRepeat: () => void;
 }
 
-export interface CustomVideoPlayerProps {
-  item: MediaItem;
-  playbackRate: PlaybackRate;
-  aspectRatio: VideoAspectRatio;
-  isFullscreen: boolean;
-  isPip: boolean;
-  onClose: () => void;
-  onSetPlaybackRate: (rate: PlaybackRate) => void;
-  onSetAspectRatio: (ratio: VideoAspectRatio) => void;
-  onToggleFullscreen: () => void;
-  onTogglePip: () => void;
-}
-
 export interface CustomSearchResultsProps {
   result: SearchResult | null;
   isLoading: boolean;
@@ -58,13 +40,11 @@ export interface CustomSearchResultsProps {
 /**
  * Sagopy Plug-and-Play UI Slot Registry (Web).
  * Drop custom components into `src/components/custom/` and assign them here
- * to swap visuals while keeping hooks, Zustand store, and playback engines untouched.
+ * to swap visuals while keeping hooks, Zustand store, and audio playback untouched.
  */
 export interface CustomSlotRegistry {
   MediaCard?: FC<CustomMediaCardProps>;
-  VideoCard?: FC<CustomMediaCardProps>;
   MiniPlayer?: FC<CustomMiniPlayerProps>;
-  VideoPlayer?: FC<CustomVideoPlayerProps>;
   SearchResults?: FC<CustomSearchResultsProps>;
 }
 

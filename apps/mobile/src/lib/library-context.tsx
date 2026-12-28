@@ -3,6 +3,7 @@ import type { MediaItem } from "@sagopy/shared";
 import type { useLikes } from "@/hooks/useLikes";
 import type { usePlaylist } from "@/hooks/usePlaylist";
 import type { useHistory } from "@/hooks/useHistory";
+import type { useLocalMedia } from "@/hooks/useLocalMedia";
 import type { useAuth } from "@/hooks/useAuth";
 
 export interface MobileLibraryContextValue {
@@ -10,6 +11,7 @@ export interface MobileLibraryContextValue {
   likes: ReturnType<typeof useLikes>;
   playlists: ReturnType<typeof usePlaylist>;
   history: ReturnType<typeof useHistory>;
+  localMedia: ReturnType<typeof useLocalMedia>;
   openAuthModal: () => void;
   promptAddToPlaylist: (item: MediaItem) => void;
 }

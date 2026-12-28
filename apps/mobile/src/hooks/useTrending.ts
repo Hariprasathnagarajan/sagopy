@@ -20,11 +20,9 @@ export function useTrending(
       setIsLoading(true);
       setError(null);
       try {
-        const url = new URL(`${API_BASE_URL}/api/trending`);
-        url.searchParams.set("language", lang);
-        url.searchParams.set("limit", String(limit));
+        const url = `${API_BASE_URL}/api/trending?language=${encodeURIComponent(lang)}&limit=${encodeURIComponent(String(limit))}`;
 
-        const response = await fetch(url.toString());
+        const response = await fetch(url);
         const payload = (await response.json()) as ApiResponse<TrendingFeed>;
         if (!response.ok || !payload.success) {
           throw new Error(

@@ -25,8 +25,8 @@ export interface PlayerEngineCallbacks {
 }
 
 /**
- * Platform adapter implemented by HTML5 Audio / Howler.js on Web,
- * react-native-track-player on Mobile (audio), and expo-video / HTML5 <video> (video).
+ * Platform audio adapter implemented by HTML5 Audio on Web and
+ * react-native-track-player on Mobile.
  */
 export interface PlayerEngineAdapter {
   init(callbacks: PlayerEngineCallbacks): Promise<void> | void;

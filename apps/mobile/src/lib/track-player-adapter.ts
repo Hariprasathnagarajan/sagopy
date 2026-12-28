@@ -2,7 +2,6 @@ import TrackPlayer, {
   Capability,
   Event,
   State,
-  type Subscription,
 } from "react-native-track-player";
 import type {
   MediaItem,
@@ -12,63 +11,81 @@ import type {
 } from "@sagopy/shared";
 
 let isSetupDone = false;
+let setupPromise: Promise<boolean> | null = null;
 
-async function ensureTrackPlayerSetup(): Promise<void> {
-  if (isSetupDone) return;
-  try {
-    await TrackPlayer.setupPlayer({
-      autoHandleInterruptions: true,
-    });
-  } catch (err) {
-    // Ignore "already initialized" error during Fast Refresh.
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!msg.toLowerCase().includes("already been initialized")) {
-      throw err;
+async function ensureTrackPlayerSetup(): Promise<boolean> {
+  if (isSetupDone) return true;
+  if (setupPromise) return setupPromise;
+
+  setupPromise = (async () => {
+    try {
+      await TrackPlayer.setupPlayer({
+        autoHandleInterruptions: true,
+      });
+    } catch (err) {
+      // Ignore "already initialized" error during Fast Refresh.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.toLowerCase().includes("already been initialized")) {
+        return false;
+      }
     }
-  }
 
-  await TrackPlayer.updateOptions({
-    progressUpdateEventInterval: 0.5,
-    capabilities: [
-      Capability.Play,
-      Capability.Pause,
-      Capability.SkipToNext,
-      Capability.SkipToPrevious,
-      Capability.SeekTo,
-      Capability.Stop,
-    ],
-    compactCapabilities: [
-      Capability.Play,
-      Capability.Pause,
-      Capability.SkipToNext,
-    ],
+    try {
+      await TrackPlayer.updateOptions({
+        progressUpdateEventInterval: 0.5,
+        capabilities: [
+          Capability.Play,
+          Capability.Pause,
+          Capability.SkipToNext,
+          Capability.SkipToPrevious,
+          Capability.SeekTo,
+          Capability.Stop,
+        ],
+        compactCapabilities: [
+          Capability.Play,
+          Capability.Pause,
+          Capability.SkipToNext,
+        ],
+      });
+    } catch {
+      // Continue even if notification options fail on restricted Android builds.
+    }
+
+    isSetupDone = true;
+    return true;
+  })().finally(() => {
+    setupPromise = null;
   });
 
-  isSetupDone = true;
+  return setupPromise;
 }
 
 /**
  * react-native-track-player adapter implementing @sagopy/shared `PlayerEngineAdapter`.
- * Handles both HTTPS JioSaavn streams and local device MP3/M4A/FLAC file URIs.
+ * Lazily initializes native MusicService on first playback to prevent Android 14+
+ * background/startup foreground-service crashes.
  */
 export function createTrackPlayerAdapter(): PlayerEngineAdapter {
   let callbacks: PlayerEngineCallbacks = {};
-  let subscriptions: Subscription[] = [];
+  let subscriptions: Array<{ remove: () => void }> = [];
   let volumeBeforeMute = 0.85;
+  let desiredVolume = 0.85;
+  let desiredMuted = false;
 
   const clearSubscriptions = () => {
     for (const sub of subscriptions) {
-      sub.remove();
+      try {
+        sub.remove();
+      } catch {
+        // Ignore teardown errors.
+      }
     }
     subscriptions = [];
   };
 
-  return {
-    async init(nextCallbacks) {
-      callbacks = nextCallbacks;
-      await ensureTrackPlayerSetup();
-      clearSubscriptions();
-
+  const attachListeners = () => {
+    if (subscriptions.length > 0) return;
+    try {
       subscriptions.push(
         TrackPlayer.addEventListener(Event.PlaybackProgressUpdated, (event) => {
           callbacks.onProgress?.({
@@ -94,59 +111,107 @@ export function createTrackPlayerAdapter(): PlayerEngineAdapter {
           );
         }),
       );
+    } catch {
+      // Keep UI alive if native event emitter is not ready yet.
+    }
+  };
+
+  return {
+    init(nextCallbacks) {
+      callbacks = nextCallbacks;
+      // Do NOT call setupPlayer() on app boot — lazy setup avoids Android 14+ launch crashes.
     },
 
     async load(item: MediaItem, resolvedUri: string, autoplay: boolean) {
-      await ensureTrackPlayerSetup();
+      const ready = await ensureTrackPlayerSetup();
+      if (!ready) {
+        throw new Error("Audio engine is unavailable on this device right now.");
+      }
+      attachListeners();
       await TrackPlayer.reset();
       await TrackPlayer.add({
         id: item.id,
         url: resolvedUri,
         title: item.title,
         artist: item.artist,
-        album: item.albumName,
         artwork: item.coverUrl ?? undefined,
         duration: item.duration || undefined,
       });
+      try {
+        await TrackPlayer.setVolume(desiredMuted ? 0 : desiredVolume);
+      } catch {
+        // Non-fatal volume sync error.
+      }
       if (autoplay) {
         await TrackPlayer.play();
       }
     },
 
     async play() {
-      await ensureTrackPlayerSetup();
-      await TrackPlayer.play();
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.play();
+      } catch {
+        // Non-fatal.
+      }
     },
 
     async pause() {
-      await ensureTrackPlayerSetup();
-      await TrackPlayer.pause();
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.pause();
+      } catch {
+        // Non-fatal.
+      }
     },
 
     async seek(positionSec: number) {
-      await ensureTrackPlayerSetup();
-      await TrackPlayer.seekTo(Math.max(0, positionSec));
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.seekTo(Math.max(0, positionSec));
+      } catch {
+        // Non-fatal.
+      }
     },
 
     async setVolume(volume: number) {
-      await ensureTrackPlayerSetup();
-      const clamped = Math.min(1, Math.max(0, volume));
-      volumeBeforeMute = clamped > 0 ? clamped : volumeBeforeMute;
-      await TrackPlayer.setVolume(clamped);
+      desiredVolume = volume;
+      if (volume > 0) volumeBeforeMute = volume;
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.setVolume(volume);
+      } catch {
+        // Non-fatal.
+      }
     },
 
     async setMuted(muted: boolean) {
-      await ensureTrackPlayerSetup();
-      await TrackPlayer.setVolume(muted ? 0 : volumeBeforeMute);
+      desiredMuted = muted;
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.setVolume(muted ? 0 : volumeBeforeMute);
+      } catch {
+        // Non-fatal.
+      }
     },
 
     async setPlaybackRate(rate: PlaybackRate) {
-      await ensureTrackPlayerSetup();
-      await TrackPlayer.setRate(rate);
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.setRate(rate);
+      } catch {
+        // Non-fatal.
+      }
     },
 
-    destroy() {
+    async destroy() {
       clearSubscriptions();
+      if (!isSetupDone) return;
+      try {
+        await TrackPlayer.reset();
+      } catch {
+        // Ignore teardown errors when service is already stopped.
+      }
     },
   };
 }

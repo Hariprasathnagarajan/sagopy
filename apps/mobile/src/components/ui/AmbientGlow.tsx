@@ -8,7 +8,7 @@ export interface AmbientGlowProps {
 
 /**
  * Subtle native ambient backdrop whose diffused glow orbs softly tint
- * to the currently playing track or video's accent color.
+ * to the currently playing track's accent color.
  */
 export function AmbientGlow({ children }: AmbientGlowProps) {
   const ambientColor = usePlayerStore((state) => state.ambientColor);

@@ -1,65 +1,48 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import * as MediaLibrary from "expo-media-library";
-import * as VideoThumbnails from "expo-video-thumbnails";
 import {
   pickAmbientColor,
   stripFileExtension,
   type MediaItem,
 } from "@sagopy/shared";
 
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 50;
 
 interface CachedScan {
   items: MediaItem[];
   endCursor: string | undefined;
   hasNextPage: boolean;
+  scannedOnce: boolean;
 }
 
-// Module-level caches keep tab switches instantaneous without re-scanning storage.
-const scanCache: Record<"audio" | "video", CachedScan> = {
-  audio: { items: [], endCursor: undefined, hasNextPage: true },
-  video: { items: [], endCursor: undefined, hasNextPage: true },
+// Module-level cache keeps Library switching instantaneous without re-scanning device storage.
+let audioCache: CachedScan = {
+  items: [],
+  endCursor: undefined,
+  hasNextPage: true,
+  scannedOnce: false,
 };
-const thumbnailCache = new Map<string, string>();
 
-async function getVideoThumbnail(assetId: string, uri: string): Promise<string | null> {
-  const cached = thumbnailCache.get(assetId);
-  if (cached) return cached;
-  try {
-    // Note: on Expo SDK 53+ consider migrating to expo-video's generateThumbnailsAsync.
-    const { uri: thumbUri } = await VideoThumbnails.getThumbnailAsync(uri, {
-      time: 1000,
-      quality: 0.65,
-    });
-    thumbnailCache.set(assetId, thumbUri);
-    return thumbUri;
-  } catch {
-    return null;
-  }
-}
-
-function getGranularPermissions(): MediaLibrary.GranularPermission[] | undefined {
+function getAudioPermissions(): MediaLibrary.GranularPermission[] | undefined {
   if (Platform.OS === "android" && Number(Platform.Version) >= 33) {
-    return ["audio", "video"];
+    return ["audio"];
   }
   return undefined;
 }
 
 /**
- * Device media scanner hook powered by `expo-media-library` & `expo-video-thumbnails`.
- * Separately scans, paginates, and caches audio and video assets with Android 13+ granular permissions.
+ * Audio-only device scanner powered by `expo-media-library`.
+ * Uses Android 13+ granular `audio` permission only (no video scanning or thumbnails).
  */
 export function useLocalMedia() {
-  const [audioItems, setAudioItems] = useState<MediaItem[]>(scanCache.audio.items);
-  const [videoItems, setVideoItems] = useState<MediaItem[]>(scanCache.video.items);
+  const [audioItems, setAudioItems] = useState<MediaItem[]>(audioCache.items);
   const [permissionStatus, setPermissionStatus] = useState<
     MediaLibrary.PermissionStatus | "undetermined"
   >("undetermined");
   const [isScanningAudio, setIsScanningAudio] = useState(false);
-  const [isScanningVideo, setIsScanningVideo] = useState(false);
-  const [hasMoreAudio, setHasMoreAudio] = useState(scanCache.audio.hasNextPage);
-  const [hasMoreVideo, setHasMoreVideo] = useState(scanCache.video.hasNextPage);
+  const [hasMoreAudio, setHasMoreAudio] = useState(audioCache.hasNextPage);
+  const [scannedOnce, setScannedOnce] = useState(audioCache.scannedOnce);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -73,7 +56,7 @@ export function useLocalMedia() {
 
   const requestPermission = useCallback(async (): Promise<boolean> => {
     try {
-      const granular = getGranularPermissions();
+      const granular = getAudioPermissions();
       const existing = await MediaLibrary.getPermissionsAsync(false, granular);
       if (existing.granted) {
         if (mountedRef.current) setPermissionStatus(existing.status);
@@ -87,7 +70,7 @@ export function useLocalMedia() {
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to request media library permissions.",
+            : "Failed to request audio library permission.",
         );
       }
       return false;
@@ -98,12 +81,16 @@ export function useLocalMedia() {
     async (reset = false) => {
       if (isScanningAudio) return;
       const granted = await requestPermission();
-      if (!granted) return;
+      if (!granted) {
+        audioCache.scannedOnce = true;
+        if (mountedRef.current) setScannedOnce(true);
+        return;
+      }
 
       setIsScanningAudio(true);
       setError(null);
       try {
-        const after = reset ? undefined : scanCache.audio.endCursor;
+        const after = reset ? undefined : audioCache.endCursor;
         const page = await MediaLibrary.getAssetsAsync({
           mediaType: [MediaLibrary.MediaType.audio],
           first: PAGE_SIZE,
@@ -116,7 +103,7 @@ export function useLocalMedia() {
           return {
             id,
             title: stripFileExtension(asset.filename),
-            artist: "Device Audio",
+            artist: "Local Audio",
             source: "local",
             type: "audio",
             uri: asset.uri,
@@ -129,26 +116,28 @@ export function useLocalMedia() {
         const nextItems = reset
           ? mapped
           : [
-              ...scanCache.audio.items,
+              ...audioCache.items,
               ...mapped.filter(
-                (item) => !scanCache.audio.items.some((e) => e.id === item.id),
+                (item) => !audioCache.items.some((e) => e.id === item.id),
               ),
             ];
 
-        scanCache.audio = {
+        audioCache = {
           items: nextItems,
           endCursor: page.endCursor,
           hasNextPage: page.hasNextPage,
+          scannedOnce: true,
         };
 
         if (mountedRef.current) {
           setAudioItems(nextItems);
           setHasMoreAudio(page.hasNextPage);
+          setScannedOnce(true);
         }
       } catch (err) {
         if (mountedRef.current) {
           setError(
-            err instanceof Error ? err.message : "Failed to scan local audio.",
+            err instanceof Error ? err.message : "Failed to scan local music.",
           );
         }
       } finally {
@@ -156,73 +145,6 @@ export function useLocalMedia() {
       }
     },
     [isScanningAudio, requestPermission],
-  );
-
-  const scanVideoPage = useCallback(
-    async (reset = false) => {
-      if (isScanningVideo) return;
-      const granted = await requestPermission();
-      if (!granted) return;
-
-      setIsScanningVideo(true);
-      setError(null);
-      try {
-        const after = reset ? undefined : scanCache.video.endCursor;
-        const page = await MediaLibrary.getAssetsAsync({
-          mediaType: [MediaLibrary.MediaType.video],
-          first: PAGE_SIZE,
-          after,
-          sortBy: [MediaLibrary.SortBy.modificationTime],
-        });
-
-        const mapped: MediaItem[] = await Promise.all(
-          page.assets.map(async (asset) => {
-            const id = `local:video:${asset.id}`;
-            const coverUrl = await getVideoThumbnail(asset.id, asset.uri);
-            return {
-              id,
-              title: stripFileExtension(asset.filename),
-              artist: "Device Video",
-              source: "local",
-              type: "video",
-              uri: asset.uri,
-              coverUrl,
-              duration: asset.duration || 0,
-              accentColor: pickAmbientColor(id),
-            };
-          }),
-        );
-
-        const nextItems = reset
-          ? mapped
-          : [
-              ...scanCache.video.items,
-              ...mapped.filter(
-                (item) => !scanCache.video.items.some((e) => e.id === item.id),
-              ),
-            ];
-
-        scanCache.video = {
-          items: nextItems,
-          endCursor: page.endCursor,
-          hasNextPage: page.hasNextPage,
-        };
-
-        if (mountedRef.current) {
-          setVideoItems(nextItems);
-          setHasMoreVideo(page.hasNextPage);
-        }
-      } catch (err) {
-        if (mountedRef.current) {
-          setError(
-            err instanceof Error ? err.message : "Failed to scan local videos.",
-          );
-        }
-      } finally {
-        if (mountedRef.current) setIsScanningVideo(false);
-      }
-    },
-    [isScanningVideo, requestPermission],
   );
 
   const filteredAudio = useMemo(() => {
@@ -235,27 +157,17 @@ export function useLocalMedia() {
     );
   }, [audioItems, searchQuery]);
 
-  const filteredVideos = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return videoItems;
-    return videoItems.filter((item) => item.title.toLowerCase().includes(q));
-  }, [videoItems, searchQuery]);
-
   return {
     audioItems,
-    videoItems,
     filteredAudio,
-    filteredVideos,
     searchQuery,
     setSearchQuery,
     permissionStatus,
     isScanningAudio,
-    isScanningVideo,
     hasMoreAudio,
-    hasMoreVideo,
+    scannedOnce,
     error,
     requestPermission,
     scanAudioPage,
-    scanVideoPage,
   };
 }
