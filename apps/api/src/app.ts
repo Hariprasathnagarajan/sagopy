@@ -42,9 +42,10 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
         callback(null, true);
         return;
       }
+      const normalizedOrigin = origin.replace(/\/+$/, "");
       if (
         env.corsOriginList.includes("*") ||
-        env.corsOriginList.includes(origin)
+        env.corsOriginList.includes(normalizedOrigin)
       ) {
         callback(null, true);
         return;
