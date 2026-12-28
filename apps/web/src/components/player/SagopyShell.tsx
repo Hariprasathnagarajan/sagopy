@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Library, LogOut, Music2, Radio, User } from "lucide-react";
 import { cn } from "@sagopy/shared";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { LiquidNavbar, type LiquidNavItem } from "@/components/ui/liquid-glass-navbar";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { createWebAudioAdapter } from "@/lib/audio-adapter";
 import { usePlayer } from "@/hooks/usePlayer";
@@ -21,10 +21,24 @@ import { LibraryDrawer } from "./LibraryDrawer";
 
 type TabKey = "stream" | "music" | "videos";
 
-const TABS: Array<{ key: TabKey; label: string; icon: typeof Radio }> = [
-  { key: "stream", label: "Stream", icon: Radio },
-  { key: "music", label: "Local Music", icon: Music2 },
-  { key: "videos", label: "Local Videos", icon: Film },
+const TAB_KEYS: TabKey[] = ["stream", "music", "videos"];
+
+const NAV_ITEMS: LiquidNavItem[] = [
+  {
+    label: "Stream",
+    icon: <Radio className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+    fx: "wave",
+  },
+  {
+    label: "Local Music",
+    icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+    fx: "drop",
+  },
+  {
+    label: "Local Videos",
+    icon: <Film className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+    fx: "spin",
+  },
 ];
 
 export function SagopyShell() {
@@ -80,7 +94,7 @@ export function SagopyShell() {
         showMiniPlayer ? "pb-36" : "pb-12",
       )}
     >
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center justify-between gap-3 sm:justify-start">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-glass-primary shadow-glass backdrop-blur-xl">
@@ -113,44 +127,21 @@ export function SagopyShell() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <GlassCard variant="subtle" padded={false} className="inline-flex w-fit items-center gap-1 rounded-full p-1">
-            {TABS.map(({ key, label, icon: Icon }) => {
-              const active = activeTab === key;
-              const count =
-                key === "music"
-                  ? localMedia.audioItems.length
-                  : key === "videos"
-                    ? localMedia.videoItems.length
-                    : 0;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
-                    active
-                      ? "bg-white/15 text-glass-primary shadow-sm"
-                      : "text-glass-secondary hover:bg-white/8 hover:text-glass-primary",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                  {count > 0 && (
-                    <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] tabular-nums text-glass-primary">
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </GlassCard>
+        <div className="flex flex-wrap items-center gap-3">
+          <LiquidNavbar
+            tone="dark"
+            active={Math.max(0, TAB_KEYS.indexOf(activeTab))}
+            onChange={(index) => {
+              const next = TAB_KEYS[index];
+              if (next) setActiveTab(next);
+            }}
+            items={NAV_ITEMS}
+          />
 
           <button
             type="button"
             onClick={() => setLibraryOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 py-2 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/15"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/15"
           >
             <Library className="h-3.5 w-3.5" />
             <span>Library</span>
@@ -161,7 +152,7 @@ export function SagopyShell() {
               type="button"
               onClick={() => void auth.logout()}
               title={`Sign out (${auth.user.email})`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 py-2 text-xs text-glass-secondary backdrop-blur-md transition hover:bg-white/15 hover:text-glass-primary"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 text-xs text-glass-secondary backdrop-blur-md transition hover:bg-white/15 hover:text-glass-primary"
             >
               <span className="max-w-[100px] truncate">{auth.user.displayName}</span>
               <LogOut className="h-3.5 w-3.5" />
@@ -170,7 +161,7 @@ export function SagopyShell() {
             <button
               type="button"
               onClick={openAuth}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3.5 py-2 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/20"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3.5 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/20"
             >
               <User className="h-3.5 w-3.5" />
               <span>Sign in</span>
