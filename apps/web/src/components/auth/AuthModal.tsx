@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Loader2, X } from "lucide-react";
 import { cn } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GlassButton } from "@/components/ui/glass-button";
 import type { useAuth } from "@/hooks/useAuth";
 
 export interface AuthModalProps {
@@ -140,14 +141,16 @@ export function AuthModal({ open, onClose, auth }: AuthModalProps) {
             </p>
           )}
 
-          <button
+          <GlassButton
             type="submit"
+            size="default"
+            variant="accent"
+            fullWidth
             disabled={auth.isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-white py-2.5 text-sm font-semibold text-canvas transition hover:bg-white/90 disabled:opacity-60"
           >
             {auth.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === "login" ? "Sign in" : "Create account"}
-          </button>
+            <span>{mode === "login" ? "Sign in" : "Create account"}</span>
+          </GlassButton>
         </form>
       </GlassCard>
     </div>

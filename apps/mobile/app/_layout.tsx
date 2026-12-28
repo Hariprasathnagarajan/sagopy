@@ -98,7 +98,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <MobileLibraryContext.Provider
-        value={{ auth, likes, playlists, openAuthModal, promptAddToPlaylist }}
+        value={{ auth, likes, playlists, history, openAuthModal, promptAddToPlaylist }}
       >
         <StatusBar style="light" />
         <AmbientGlow>

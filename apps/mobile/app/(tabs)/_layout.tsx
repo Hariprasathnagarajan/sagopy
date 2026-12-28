@@ -68,15 +68,29 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="music"
         options={{
-          title: "Local Music",
+          title: "Music",
           tabBarIcon: ({ focused }) => <TabGlyph label="♪" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="videos"
         options={{
-          title: "Local Videos",
+          title: "Videos",
           tabBarIcon: ({ focused }) => <TabGlyph label="▶" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="library"
+        options={{
+          title: "Library",
+          tabBarIcon: ({ focused }) => <TabGlyph label="≡" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: "Profile",
+          tabBarIcon: ({ focused }) => <TabGlyph label="◎" focused={focused} />,
         }}
       />
     </Tabs>

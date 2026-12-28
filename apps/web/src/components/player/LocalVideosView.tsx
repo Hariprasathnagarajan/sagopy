@@ -9,6 +9,7 @@ import {
   type MediaItem,
 } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GlassButton } from "@/components/ui/glass-button";
 import { customSlots } from "@/components/custom";
 import { usePlayer } from "@/hooks/usePlayer";
 import type { useLocalMedia } from "@/hooks/useLocalMedia";
@@ -62,13 +63,13 @@ export function LocalVideosView({ localMedia }: LocalVideosViewProps) {
               MP4, MOV, WebM, MKV — instant client-side thumbnails & glass player
             </p>
           </div>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            variant="accent"
             onClick={() => inputRef.current?.click()}
-            className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-medium text-glass-primary transition hover:bg-white/20"
           >
             Choose video files
-          </button>
+          </GlassButton>
           <input
             ref={inputRef}
             type="file"
@@ -90,14 +91,14 @@ export function LocalVideosView({ localMedia }: LocalVideosViewProps) {
           <h2 className="text-sm font-semibold text-glass-primary">
             Your videos ({localMedia.filteredVideos.length})
           </h2>
-          <button
-            type="button"
+          <GlassButton
+            size="sm"
+            variant="danger"
             onClick={() => localMedia.clearByType("video")}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-glass-secondary transition hover:border-red-400/30 hover:bg-red-500/15 hover:text-red-200"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Clear all
-          </button>
+            <span>Clear all</span>
+          </GlassButton>
         </div>
       )}
 

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Film, Library, LogOut, Music2, Radio, User } from "lucide-react";
-import { cn } from "@sagopy/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Film, Library, Music2, Radio, User } from "lucide-react";
+import { cn, usePlayerStore, type LibraryTrack } from "@sagopy/shared";
 import { LiquidNavbar, type LiquidNavItem } from "@/components/ui/liquid-glass-navbar";
+import { GlassButton } from "@/components/ui/glass-button";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { createWebAudioAdapter } from "@/lib/audio-adapter";
+import { resolveLibraryBatch, resolveLibraryTrack } from "@/lib/track-loader";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useLocalMedia } from "@/hooks/useLocalMedia";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,13 +17,17 @@ import { useHistory } from "@/hooks/useHistory";
 import { StreamView } from "./StreamView";
 import { LocalMusicView } from "./LocalMusicView";
 import { LocalVideosView } from "./LocalVideosView";
+import { ProfileView } from "./ProfileView";
+import { LibrarySidebar } from "./LibrarySidebar";
 import { MiniPlayerBar } from "./MiniPlayerBar";
+import { NowPlayingModal } from "./NowPlayingModal";
+import { QueueDrawer } from "./QueueDrawer";
 import { VideoPlayerModal } from "./VideoPlayerModal";
-import { LibraryDrawer } from "./LibraryDrawer";
+import { LibraryDrawer, type LibrarySection } from "./LibraryDrawer";
 
-type TabKey = "stream" | "music" | "videos";
+type TabKey = "stream" | "music" | "videos" | "profile";
 
-const TAB_KEYS: TabKey[] = ["stream", "music", "videos"];
+const TAB_KEYS: TabKey[] = ["stream", "music", "videos", "profile"];
 
 const NAV_ITEMS: LiquidNavItem[] = [
   {
@@ -30,30 +36,72 @@ const NAV_ITEMS: LiquidNavItem[] = [
     fx: "wave",
   },
   {
-    label: "Local Music",
+    label: "Music",
     icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
     fx: "drop",
   },
   {
-    label: "Local Videos",
+    label: "Videos",
     icon: <Film className="h-[18px] w-[18px]" strokeWidth={1.8} />,
     fx: "spin",
   },
+  {
+    label: "Profile",
+    icon: <User className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+    fx: "glow",
+  },
 ];
+
+function SagopyMark() {
+  return (
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-glass-primary shadow-glass backdrop-blur-xl">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 128 128"
+        fill="none"
+        className="h-[18px] w-[18px]"
+        width="18"
+        height="18"
+        aria-hidden="true"
+      >
+        <path
+          d="M76 28H50C36 28 28 36 28 46C28 56 36 64 50 64H78C92 64 100 72 100 82C100 92 92 100 78 100H52"
+          stroke="currentColor"
+          strokeWidth="16"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="100" cy="28" r="8" fill="currentColor" />
+        <circle cx="28" cy="100" r="8" fill="currentColor" />
+      </svg>
+    </div>
+  );
+}
 
 export function SagopyShell() {
   const [activeTab, setActiveTab] = useState<TabKey>("stream");
   const [authOpen, setAuthOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [librarySection, setLibrarySection] = useState<LibrarySection>("likes");
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [loadingTrackId, setLoadingTrackId] = useState<string | null>(null);
 
   const auth = useAuth();
   const openAuth = () => setAuthOpen(true);
+  const openLibrary = (section: LibrarySection = "likes") => {
+    setLibrarySection(section);
+    setLibraryOpen(true);
+  };
+
   const likes = useLikes(openAuth);
   const playlists = usePlaylist(openAuth);
   const history = useHistory();
   const {
     registerAdapter,
     unregisterAdapter,
+    playMedia,
+    audioQuality,
     currentItem,
     isVideoMode,
     positionSec,
@@ -85,106 +133,160 @@ export function SagopyShell() {
     }
   }, [auth.isAuthenticated, currentItem, history, isPlaying, isVideoMode, positionSec]);
 
+  const handlePlayLibraryTrack = useCallback(
+    async (track: LibraryTrack, siblings?: LibraryTrack[]) => {
+      setLoadingTrackId(track.jiosaavnId);
+      try {
+        const media = await resolveLibraryTrack(track, audioQuality);
+        await playMedia(media, [media]);
+        if (siblings && siblings.length > 1) {
+          const rest = siblings.filter((t) => t.jiosaavnId !== track.jiosaavnId);
+          void resolveLibraryBatch(rest, audioQuality, 10).then((resolved) => {
+            const store = usePlayerStore.getState();
+            if (store.currentItem?.id !== media.id) return;
+            for (const item of resolved) {
+              store.addToQueue(item);
+            }
+          });
+        }
+      } catch {
+        // Errors are surfaced via player/toast if network drops; keep UI responsive.
+      } finally {
+        setLoadingTrackId((prev) => (prev === track.jiosaavnId ? null : prev));
+      }
+    },
+    [audioQuality, playMedia],
+  );
+
+  const handlePlayAllLibrary = useCallback(
+    async (tracks: LibraryTrack[]) => {
+      const first = tracks[0];
+      if (!first) return;
+      await handlePlayLibraryTrack(first, tracks);
+    },
+    [handlePlayLibraryTrack],
+  );
+
   const showMiniPlayer = Boolean(currentItem && !isVideoMode);
 
   return (
-    <div
-      className={cn(
-        "mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 pt-6 sm:px-6",
-        showMiniPlayer ? "pb-36" : "pb-12",
-      )}
-    >
-      <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center justify-between gap-3 sm:justify-start">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-glass-primary shadow-glass backdrop-blur-xl">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 128 128"
-                fill="none"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path
-                  d="M76 28H50C36 28 28 36 28 46C28 56 36 64 50 64H78C92 64 100 72 100 82C100 92 92 100 78 100H52"
-                  stroke="currentColor"
-                  strokeWidth="16"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="100" cy="28" r="8" fill="currentColor" />
-                <circle cx="28" cy="100" r="8" fill="currentColor" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight text-glass-primary">
-                Sagopy
-              </h1>
-              <p className="text-xs text-glass-muted">
-                Hybrid Streaming & Local Media Player
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <LiquidNavbar
-            tone="dark"
-            active={Math.max(0, TAB_KEYS.indexOf(activeTab))}
-            onChange={(index) => {
-              const next = TAB_KEYS[index];
-              if (next) setActiveTab(next);
-            }}
-            items={NAV_ITEMS}
-          />
-
+    <div className="relative min-h-screen w-full">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 md:px-5 md:pt-3.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setLibraryOpen(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/15"
+            onClick={() => setActiveTab("stream")}
+            className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0b1017]/55 py-1.5 pl-1.5 pr-4 shadow-[0_10px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl transition hover:border-white/25 hover:bg-[#0b1017]/75"
           >
-            <Library className="h-3.5 w-3.5" />
-            <span>Library</span>
+            <SagopyMark />
+            <div className="text-left">
+              <p className="text-sm font-semibold leading-tight tracking-tight text-white">
+                Sagopy
+              </p>
+              <p className="hidden text-[10px] leading-tight text-glass-muted xl:block">
+                Hybrid Liquid Player
+              </p>
+            </div>
           </button>
 
-          {auth.isAuthenticated && auth.user ? (
-            <button
-              type="button"
-              onClick={() => void auth.logout()}
-              title={`Sign out (${auth.user.email})`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3 text-xs text-glass-secondary backdrop-blur-md transition hover:bg-white/15 hover:text-glass-primary"
+          <div className="pointer-events-auto flex items-center gap-2">
+            <GlassButton
+              size="sm"
+              variant="subtle"
+              onClick={() => openLibrary("likes")}
+              aria-label="Open library"
             >
-              <span className="max-w-[100px] truncate">{auth.user.displayName}</span>
-              <LogOut className="h-3.5 w-3.5" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={openAuth}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3.5 text-xs font-medium text-glass-primary backdrop-blur-md transition hover:bg-white/20"
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>Sign in</span>
-            </button>
-          )}
+              <Library className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Library</span>
+            </GlassButton>
+
+            {auth.isAuthenticated && auth.user ? (
+              <GlassButton
+                size="sm"
+                variant={activeTab === "profile" ? "accent" : "default"}
+                onClick={() => setActiveTab("profile")}
+                aria-label="Open profile"
+              >
+                <User className="h-3.5 w-3.5" />
+                <span className="hidden max-w-[96px] truncate lg:inline">
+                  {auth.user.displayName}
+                </span>
+              </GlassButton>
+            ) : (
+              <GlassButton size="sm" variant="accent" onClick={openAuth}>
+                <span>Sign in</span>
+              </GlassButton>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1">
-        {activeTab === "stream" && (
-          <StreamView
-            isLiked={likes.isLiked}
-            onToggleLike={(item) => void likes.toggleLike(item)}
-            playlists={playlists.playlists}
-            onAddToPlaylist={(playlistId, item) =>
-              void playlists.addTrackToPlaylist(playlistId, item)
-            }
-            onRequireAuth={openAuth}
-          />
+      {/* Single floating WebGL LiquidNavbar: bottom on mobile, top-center on tablet/desktop */}
+      <div className="pointer-events-auto fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 transition-all duration-300 md:bottom-auto md:top-3">
+        <LiquidNavbar
+          tone="dark"
+          active={Math.max(0, TAB_KEYS.indexOf(activeTab))}
+          onChange={(index) => {
+            const next = TAB_KEYS[index];
+            if (next) setActiveTab(next);
+          }}
+          items={NAV_ITEMS}
+        />
+      </div>
+
+      <div
+        className={cn(
+          "mx-auto w-full max-w-7xl px-3 pt-20 sm:px-5 md:pt-24",
+          showMiniPlayer ? "pb-48 md:pb-36" : "pb-28 md:pb-14",
         )}
-        {activeTab === "music" && <LocalMusicView localMedia={localMedia} />}
-        {activeTab === "videos" && <LocalVideosView localMedia={localMedia} />}
-      </main>
+      >
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[272px_minmax(0,1fr)]">
+          <LibrarySidebar
+            isAuthenticated={auth.isAuthenticated}
+            likes={likes}
+            playlists={playlists}
+            history={history}
+            localAudioCount={localMedia.audioItems.length}
+            localVideoCount={localMedia.videoItems.length}
+            onOpenLibrary={openLibrary}
+            onOpenAuth={openAuth}
+            onSelectTab={setActiveTab}
+          />
+
+          <main className="min-w-0 flex-1">
+            {activeTab === "stream" && (
+              <StreamView
+                isLiked={likes.isLiked}
+                onToggleLike={(item) => void likes.toggleLike(item)}
+                playlists={playlists.playlists}
+                onAddToPlaylist={(playlistId, item) =>
+                  void playlists.addTrackToPlaylist(playlistId, item)
+                }
+                onRequireAuth={openAuth}
+              />
+            )}
+            {activeTab === "music" && <LocalMusicView localMedia={localMedia} />}
+            {activeTab === "videos" && <LocalVideosView localMedia={localMedia} />}
+            {activeTab === "profile" && (
+              <ProfileView
+                auth={auth}
+                likes={likes}
+                playlists={playlists}
+                history={history}
+                localAudioCount={localMedia.audioItems.length}
+                localVideoCount={localMedia.videoItems.length}
+                loadingTrackId={loadingTrackId}
+                onPlayTrack={(track, siblings) =>
+                  void handlePlayLibraryTrack(track, siblings)
+                }
+                onOpenAuth={openAuth}
+                onOpenLibrary={openLibrary}
+                onNavigateTab={setActiveTab}
+              />
+            )}
+          </main>
+        </div>
+      </div>
 
       <MiniPlayerBar
         isLiked={likes.isLiked}
@@ -194,16 +296,37 @@ export function SagopyShell() {
           void playlists.addTrackToPlaylist(playlistId, item)
         }
         onRequireAuth={openAuth}
+        onExpand={() => setNowPlayingOpen(true)}
+        onOpenQueue={() => setQueueOpen(true)}
       />
+      <NowPlayingModal
+        open={nowPlayingOpen}
+        onClose={() => setNowPlayingOpen(false)}
+        onOpenQueue={() => setQueueOpen(true)}
+        isLiked={likes.isLiked}
+        onToggleLike={(item) => void likes.toggleLike(item)}
+        playlists={playlists.playlists}
+        onAddToPlaylist={(playlistId, item) =>
+          void playlists.addTrackToPlaylist(playlistId, item)
+        }
+        onRequireAuth={openAuth}
+      />
+      <QueueDrawer open={queueOpen} onClose={() => setQueueOpen(false)} />
       <VideoPlayerModal />
       <LibraryDrawer
         open={libraryOpen}
+        initialSection={librarySection}
         onClose={() => setLibraryOpen(false)}
         isAuthenticated={auth.isAuthenticated}
         onOpenAuth={openAuth}
         likes={likes}
         playlists={playlists}
         history={history}
+        loadingTrackId={loadingTrackId}
+        onPlayTrack={(track, siblings) =>
+          void handlePlayLibraryTrack(track, siblings)
+        }
+        onPlayAll={(tracks) => void handlePlayAllLibrary(tracks)}
       />
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} auth={auth} />
     </div>

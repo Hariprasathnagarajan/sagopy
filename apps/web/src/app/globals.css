@@ -2,7 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
+@property --angle-1 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -75deg;
+}
+
+@property --angle-2 {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: -45deg;
+}
+
 :root {
+  --background: #090b0f;
+  --foreground: #f8fafc;
   --ambient-color: #14b8a6;
   --ambient-secondary: #0ea5e9;
   --ambient-warm: #f59e0b;
@@ -16,8 +30,8 @@
 @layer base {
   html,
   body {
-    background-color: #090b0f;
-    color: #f8fafc;
+    background-color: var(--background);
+    color: var(--foreground);
     min-height: 100%;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
@@ -25,7 +39,7 @@
 
   ::selection {
     background: color-mix(in srgb, var(--ambient-color) 35%, transparent);
-    color: #f8fafc;
+    color: var(--foreground);
   }
 }
 
@@ -53,35 +67,44 @@
   .ambient-mesh {
     background:
       radial-gradient(
-        60% 50% at 15% 10%,
-        color-mix(in srgb, var(--ambient-color) 24%, transparent),
+        60% 50% at 12% 8%,
+        color-mix(in srgb, var(--ambient-color) 28%, transparent),
         transparent 70%
       ),
       radial-gradient(
-        50% 45% at 88% 18%,
-        color-mix(in srgb, var(--ambient-secondary) 16%, transparent),
+        52% 45% at 88% 16%,
+        color-mix(in srgb, var(--ambient-secondary) 18%, transparent),
         transparent 72%
       ),
       radial-gradient(
-        55% 40% at 50% 96%,
-        color-mix(in srgb, var(--ambient-color) 12%, transparent),
+        60% 42% at 50% 96%,
+        color-mix(in srgb, var(--ambient-color) 16%, transparent),
         transparent 70%
       ),
       #090b0f;
     transition: background 900ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  /* Spotify-inspired frosted range slider with dynamic progress fill */
   .sagopy-range {
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
     cursor: pointer;
+    height: 16px;
   }
 
   .sagopy-range::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.16);
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--ambient-color) 85%, #ffffff) 0%,
+      #f8fafc var(--range-progress, 0%),
+      rgba(255, 255, 255, 0.16) var(--range-progress, 0%),
+      rgba(255, 255, 255, 0.16) 100%
+    );
+    transition: height 150ms ease;
   }
 
   .sagopy-range::-webkit-slider-thumb {
@@ -92,12 +115,21 @@
     border-radius: 9999px;
     background: #f8fafc;
     margin-top: -4px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-    transition: transform 150ms ease;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transition:
+      opacity 150ms ease,
+      transform 150ms ease;
+  }
+
+  .sagopy-range:hover::-webkit-slider-thumb,
+  .sagopy-range:focus-visible::-webkit-slider-thumb,
+  .sagopy-range.sagopy-range-always-thumb::-webkit-slider-thumb {
+    opacity: 1;
   }
 
   .sagopy-range:hover::-webkit-slider-thumb {
-    transform: scale(1.18);
+    transform: scale(1.16);
   }
 
   .sagopy-range::-moz-range-track {
@@ -106,18 +138,382 @@
     background: rgba(255, 255, 255, 0.16);
   }
 
+  .sagopy-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--ambient-color) 85%, #ffffff);
+  }
+
   .sagopy-range::-moz-range-thumb {
     width: 12px;
     height: 12px;
     border: none;
     border-radius: 9999px;
     background: #f8fafc;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
+/* ---------- MC2 Liquid Glass Button (dark obsidian tuned) ---------- */
+.glass-button-wrap {
+  --anim-time: 0.4s;
+  --anim-ease: cubic-bezier(0.25, 1, 0.5, 1);
+  --border-width: clamp(1px, 0.0625em, 2px);
+  display: inline-flex;
+  position: relative;
+  z-index: 2;
+  transform-style: preserve-3d;
+  transition: transform var(--anim-time) var(--anim-ease);
+  perspective: 400px;
+}
+
+.glass-button-wrap[data-full="true"] {
+  display: flex;
+  width: 100%;
+}
+
+.glass-button-wrap:has(.glass-button:active:not(:disabled)) {
+  transform: rotateX(22deg);
+}
+
+.glass-button-shadow {
+  --shadow-cutoff-fix: 1.5em;
+  width: calc(100% + var(--shadow-cutoff-fix));
+  height: calc(100% + var(--shadow-cutoff-fix));
+  top: calc(0% - var(--shadow-cutoff-fix) / 2);
+  left: calc(0% - var(--shadow-cutoff-fix) / 2);
+  filter: blur(clamp(3px, 0.16em, 10px));
+  transition: filter var(--anim-time) var(--anim-ease);
+  pointer-events: none;
+  position: absolute;
+  z-index: 0;
+}
+
+.glass-button-shadow:after {
+  content: "";
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14),
+    rgba(0, 0, 0, 0.42)
+  );
+  width: calc(100% - var(--shadow-cutoff-fix));
+  height: calc(100% - var(--shadow-cutoff-fix));
+  top: calc(var(--shadow-cutoff-fix) / 2 + 0.18em);
+  left: calc(var(--shadow-cutoff-fix) / 2);
+  box-sizing: border-box;
+  transition: all var(--anim-time) var(--anim-ease);
+  opacity: 0.72;
+  border-radius: 9999px;
+  padding: 0.125em;
+  position: absolute;
+  -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+  mask-image: linear-gradient(#000 0, #000 0), linear-gradient(#000 0, #000 0);
+  -webkit-mask-clip: content-box, border-box;
+  mask-clip: content-box, border-box;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.glass-button {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  isolation: isolate;
+  z-index: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-backdrop-filter: blur(clamp(8px, 0.6em, 18px)) saturate(150%);
+  backdrop-filter: blur(clamp(8px, 0.6em, 18px)) saturate(150%);
+  transition:
+    all var(--anim-time) var(--anim-ease),
+    transform var(--anim-time) var(--anim-ease);
+  background: linear-gradient(
+    -75deg,
+    rgba(255, 255, 255, 0.06),
+    rgba(255, 255, 255, 0.17),
+    rgba(255, 255, 255, 0.06)
+  );
+  box-shadow:
+    inset 0 0.1em 0.12em rgba(255, 255, 255, 0.2),
+    inset 0 -0.1em 0.14em rgba(0, 0, 0, 0.28),
+    0 0.28em 0.55em -0.18em rgba(0, 0, 0, 0.55),
+    0 0 0.2em 0.06em inset rgba(255, 255, 255, 0.12);
+}
+
+.glass-button-wrap[data-full="true"] .glass-button {
+  width: 100%;
+}
+
+.glass-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ambient-color) 80%, #ffffff);
+  outline-offset: 2px;
+}
+
+.glass-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glass-button[data-variant="subtle"] {
+  background: linear-gradient(
+    -75deg,
+    rgba(255, 255, 255, 0.03),
+    rgba(255, 255, 255, 0.09),
+    rgba(255, 255, 255, 0.03)
+  );
+  box-shadow:
+    inset 0 0.08em 0.1em rgba(255, 255, 255, 0.12),
+    inset 0 -0.08em 0.1em rgba(0, 0, 0, 0.2),
+    0 0.18em 0.4em -0.16em rgba(0, 0, 0, 0.4);
+}
+
+.glass-button[data-variant="accent"] {
+  background: linear-gradient(
+    -75deg,
+    color-mix(in srgb, var(--ambient-color) 62%, rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--ambient-color) 84%, rgba(255, 255, 255, 0.34)),
+    color-mix(in srgb, var(--ambient-color) 56%, rgba(14, 165, 233, 0.3))
+  );
+  box-shadow:
+    inset 0 0.12em 0.16em rgba(255, 255, 255, 0.48),
+    inset 0 -0.12em 0.16em rgba(0, 0, 0, 0.25),
+    0 0.32em 1.1em -0.16em color-mix(in srgb, var(--ambient-color) 65%, transparent),
+    0 0 0.25em 0.08em inset rgba(255, 255, 255, 0.22);
+}
+
+.glass-button[data-variant="danger"] {
+  background: linear-gradient(
+    -75deg,
+    rgba(244, 63, 94, 0.14),
+    rgba(244, 63, 94, 0.28),
+    rgba(244, 63, 94, 0.12)
+  );
+  box-shadow:
+    inset 0 0.1em 0.12em rgba(255, 200, 210, 0.28),
+    inset 0 -0.1em 0.12em rgba(0, 0, 0, 0.28),
+    0 0.24em 0.65em -0.16em rgba(244, 63, 94, 0.32);
+}
+
+.glass-button[data-active="true"]:not([data-variant="accent"]) {
+  background: linear-gradient(
+    -75deg,
+    color-mix(in srgb, var(--ambient-color) 28%, rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--ambient-color) 42%, rgba(255, 255, 255, 0.24)),
+    color-mix(in srgb, var(--ambient-color) 22%, rgba(255, 255, 255, 0.12))
+  );
+  box-shadow:
+    inset 0 0.1em 0.14em rgba(255, 255, 255, 0.32),
+    inset 0 -0.1em 0.12em rgba(0, 0, 0, 0.22),
+    0 0.24em 0.85em -0.18em color-mix(in srgb, var(--ambient-color) 48%, transparent);
+}
+
+.glass-button:hover:not(:disabled) {
+  -webkit-backdrop-filter: blur(clamp(10px, 0.8em, 20px)) saturate(175%);
+  backdrop-filter: blur(clamp(10px, 0.8em, 20px)) saturate(175%);
+  box-shadow:
+    inset 0 0.12em 0.14em rgba(255, 255, 255, 0.3),
+    inset 0 -0.12em 0.14em rgba(0, 0, 0, 0.28),
+    0 0.22em 0.55em -0.12em rgba(0, 0, 0, 0.6),
+    0 0 0.18em 0.08em inset rgba(255, 255, 255, 0.2);
+  transform: scale(0.975);
+}
+
+.glass-button[data-variant="accent"]:hover:not(:disabled) {
+  box-shadow:
+    inset 0 0.14em 0.18em rgba(255, 255, 255, 0.62),
+    inset 0 -0.12em 0.16em rgba(0, 0, 0, 0.22),
+    0 0.36em 1.35em -0.1em color-mix(in srgb, var(--ambient-color) 75%, transparent),
+    0 0 0.28em 0.1em inset rgba(255, 255, 255, 0.32);
+}
+
+.glass-button-text {
+  color: rgba(248, 250, 252, 0.94);
+  text-shadow: 0 0.12em 0.25em rgba(0, 0, 0, 0.28);
+  transition: all var(--anim-time) var(--anim-ease);
+  border-radius: 9999px;
+}
+
+.glass-button[data-variant="accent"] .glass-button-text {
+  color: #061012;
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.glass-button[data-variant="danger"] .glass-button-text {
+  color: #fecdd3;
+}
+
+.glass-button-text:after {
+  content: "";
+  width: calc(100% - var(--border-width));
+  height: calc(100% - var(--border-width));
+  top: calc(0% + var(--border-width) / 2);
+  left: calc(0% + var(--border-width) / 2);
+  box-sizing: border-box;
+  background: linear-gradient(
+    var(--angle-2),
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 40% 50%,
+    transparent 55%
+  );
+  z-index: 3;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition:
+    background-position calc(var(--anim-time) * 1.25) var(--anim-ease),
+    --angle-2 calc(var(--anim-time) * 1.25) var(--anim-ease);
+  background-position: 0%;
+  background-size: 200% 200%;
+  border-radius: 9999px;
+  display: block;
+  position: absolute;
+  overflow: clip;
+}
+
+.glass-button:hover:not(:disabled) .glass-button-text:after {
+  background-position: 28%;
+}
+
+.glass-button:active:not(:disabled) .glass-button-text:after {
+  --angle-2: -15deg;
+  background-position: 55% 15%;
+}
+
+.glass-button:after {
+  content: "";
+  z-index: 1;
+  width: calc(100% + var(--border-width));
+  height: calc(100% + var(--border-width));
+  top: calc(0% - var(--border-width) / 2);
+  left: calc(0% - var(--border-width) / 2);
+  padding: var(--border-width);
+  box-sizing: border-box;
+  pointer-events: none;
+  background:
+    conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(255, 255, 255, 0.72) 0%,
+      transparent 8% 38%,
+      rgba(255, 255, 255, 0.58) 50%,
+      transparent 62% 92%,
+      rgba(255, 255, 255, 0.72) 100%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08));
+  transition:
+    all var(--anim-time) var(--anim-ease),
+    --angle-1 0.5s ease;
+  box-shadow: inset 0 0 0 calc(var(--border-width) / 2) rgba(255, 255, 255, 0.26);
+  border-radius: 9999px;
+  position: absolute;
+  -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+  mask-image: linear-gradient(#000 0, #000 0), linear-gradient(#000 0, #000 0);
+  -webkit-mask-clip: content-box, border-box;
+  mask-clip: content-box, border-box;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.glass-button[data-variant="accent"]:after {
+  background:
+    conic-gradient(
+      from var(--angle-1) at 50% 50%,
+      rgba(255, 255, 255, 0.9) 0%,
+      transparent 8% 38%,
+      rgba(255, 255, 255, 0.78) 50%,
+      transparent 62% 92%,
+      rgba(255, 255, 255, 0.9) 100%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.14));
+}
+
+.glass-button:hover:not(:disabled):after {
+  --angle-1: -125deg;
+}
+
+.glass-button:active:not(:disabled):after {
+  --angle-1: -75deg;
+}
+
+.glass-button-wrap:has(.glass-button:hover:not(:disabled)) .glass-button-shadow {
+  filter: blur(clamp(2px, 0.08em, 6px));
+}
+
+.glass-button-wrap:has(.glass-button:hover:not(:disabled))
+  .glass-button-shadow:after {
+  top: calc(var(--shadow-cutoff-fix) / 2 + 0.08em);
+  opacity: 0.9;
+}
+
+.glass-button-wrap:has(.glass-button:active:not(:disabled))
+  .glass-button-shadow {
+  filter: blur(clamp(3px, 0.14em, 12px));
+}
+
+.glass-button-wrap:has(.glass-button:active:not(:disabled))
+  .glass-button-shadow:after {
+  top: calc(var(--shadow-cutoff-fix) / 2 + 0.22em);
+  opacity: 0.65;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .glass-button:after,
+  .glass-button:hover:after,
+  .glass-button:active:after {
+    --angle-1: -75deg;
+  }
+
+  .glass-button .glass-button-text:after,
+  .glass-button:active .glass-button-text:after {
+    --angle-2: -45deg;
+  }
+}
+
+/* ---------- Animated playing equalizer bars ---------- */
+@keyframes sagopyEq {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.sagopy-eq-bar {
+  width: 2.5px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--ambient-color);
+  transform-origin: bottom;
+  animation: sagopyEq 900ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ambient-mesh {
-    transition: none;
+  .ambient-mesh,
+  .glass-button-wrap,
+  .glass-button,
+  .glass-button-text,
+  .glass-button-text:after,
+  .glass-button:after {
+    transition: none !important;
+  }
+  .glass-button-wrap:has(.glass-button:active:not(:disabled)) {
+    transform: none;
+  }
+  .sagopy-eq-bar {
+    animation: none !important;
+    transform: scaleY(0.75);
   }
 }

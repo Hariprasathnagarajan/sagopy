@@ -9,11 +9,11 @@ import {
   type MediaItem,
   type PlaylistSummary,
 } from "@sagopy/shared";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { customSlots } from "@/components/custom";
 
 export interface MediaRowProps {
   item: MediaItem;
+  index?: number;
   isActive: boolean;
   isPlaying: boolean;
   isLiked?: boolean;
@@ -28,6 +28,7 @@ export interface MediaRowProps {
 
 export function MediaRow({
   item,
+  index,
   isActive,
   isPlaying,
   isLiked = false,
@@ -56,67 +57,101 @@ export function MediaRow({
   }
 
   return (
-    <GlassCard
-      variant={isActive ? "elevated" : "interactive"}
-      glow={isActive}
-      padded={false}
+    <div
       className={cn(
-        "group relative flex items-center gap-3.5 overflow-visible px-3 py-2.5",
-        isActive && "border-white/25",
+        "group relative flex items-center gap-3 rounded-2xl border px-3 py-2 transition duration-200",
+        isActive
+          ? "border-white/20 bg-white/[0.11] shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.18)]"
+          : "border-transparent bg-transparent hover:border-white/10 hover:bg-white/[0.06]",
       )}
     >
+      {/* Track Number / Animated Equalizer / Hover Play Button */}
       <button
         type="button"
         onClick={() => onPlay(item)}
         aria-label={isActive && isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
-        className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/5"
+        className="hidden h-8 w-7 shrink-0 items-center justify-center sm:flex"
       >
-        {item.coverUrl ? (
-          <img
-            src={item.coverUrl}
-            alt={item.title}
-            className="h-full w-full object-cover"
-          />
+        {isActive && isPlaying ? (
+          <>
+            <span className="flex h-3 items-end gap-[2px] group-hover:hidden">
+              <span className="sagopy-eq-bar" style={{ animationDelay: "0ms" }} />
+              <span className="sagopy-eq-bar" style={{ animationDelay: "180ms" }} />
+              <span className="sagopy-eq-bar" style={{ animationDelay: "340ms" }} />
+            </span>
+            <Pause className="hidden h-3.5 w-3.5 fill-white text-white group-hover:block" />
+          </>
         ) : (
-          <Disc3 className="h-5 w-5 text-glass-secondary" />
+          <>
+            {typeof index === "number" ? (
+              <span
+                className={cn(
+                  "text-xs tabular-nums group-hover:hidden",
+                  isActive ? "font-semibold text-accent" : "text-glass-muted",
+                )}
+              >
+                {index + 1}
+              </span>
+            ) : (
+              <Play className="h-3.5 w-3.5 translate-x-[1px] fill-glass-muted text-glass-muted group-hover:hidden" />
+            )}
+            <Play className="hidden h-3.5 w-3.5 translate-x-[1px] fill-white text-white group-hover:block" />
+          </>
         )}
-        <span
-          className={cn(
-            "absolute inset-0 flex items-center justify-center bg-black/45 transition-opacity",
-            isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-          )}
-        >
-          {isActive && isPlaying ? (
-            <Pause className="h-4 w-4 fill-white text-white" />
-          ) : (
-            <Play className="h-4 w-4 translate-x-0.5 fill-white text-white" />
-          )}
-        </span>
       </button>
 
+      {/* Cover Art + Title/Artist */}
       <button
         type="button"
         onClick={() => onPlay(item)}
-        className="min-w-0 flex-1 text-left"
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <p className="truncate text-sm font-medium text-glass-primary">
-          {item.title}
-        </p>
-        <p className="truncate text-xs text-glass-secondary">
-          {item.artist}
-          {item.albumName ? ` · ${item.albumName}` : ""}
-          {item.size ? ` · ${formatFileSize(item.size)}` : ""}
-        </p>
+        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-white/6">
+          {item.coverUrl ? (
+            <img
+              src={item.coverUrl}
+              alt={item.title}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Disc3 className="h-5 w-5 text-glass-secondary" />
+          )}
+          <span
+            className={cn(
+              "absolute inset-0 flex items-center justify-center bg-black/45 transition-opacity sm:hidden",
+              isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+            )}
+          >
+            {isActive && isPlaying ? (
+              <Pause className="h-4 w-4 fill-white text-white" />
+            ) : (
+              <Play className="h-4 w-4 translate-x-0.5 fill-white text-white" />
+            )}
+          </span>
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "truncate text-sm font-medium",
+              isActive ? "text-accent" : "text-glass-primary",
+            )}
+          >
+            {item.title}
+          </p>
+          <p className="truncate text-xs text-glass-secondary">
+            {item.artist}
+            {item.size ? ` · ${formatFileSize(item.size)}` : ""}
+          </p>
+        </div>
       </button>
 
-      <span className="hidden shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-glass-muted sm:inline-flex">
-        {item.source === "online" ? "Stream" : "Local"}
+      {/* Album column (Spotify desktop layout) */}
+      <span className="hidden w-40 shrink-0 truncate text-xs text-glass-muted md:block lg:w-48">
+        {item.albumName || (item.source === "local" ? "Local Audio" : "Single")}
       </span>
 
-      <span className="w-11 shrink-0 text-right text-xs tabular-nums text-glass-muted">
-        {formatDuration(item.duration)}
-      </span>
-
+      {/* Actions */}
       <div className="relative flex shrink-0 items-center gap-1">
         {item.source === "online" && onToggleLike && (
           <button
@@ -126,7 +161,9 @@ export function MediaRow({
             aria-label={isLiked ? `Unlike ${item.title}` : `Like ${item.title}`}
             className={cn(
               "rounded-full p-1.5 transition hover:bg-white/10",
-              isLiked ? "text-accent" : "text-glass-muted hover:text-glass-primary",
+              isLiked
+                ? "text-accent"
+                : "text-glass-muted opacity-80 hover:text-glass-primary sm:opacity-0 sm:group-hover:opacity-100",
             )}
           >
             <Heart className={cn("h-4 w-4", isLiked && "fill-current")} />
@@ -147,9 +184,13 @@ export function MediaRow({
                 onAddToQueue?.(item);
               }
             }}
-            title={item.source === "online" && onAddToPlaylist ? "Add to playlist" : "Add to queue"}
+            title={
+              item.source === "online" && onAddToPlaylist
+                ? "Add to playlist"
+                : "Add to queue"
+            }
             aria-label={`Add ${item.title}`}
-            className="rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-glass-primary"
+            className="rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-glass-primary sm:opacity-0 sm:group-hover:opacity-100"
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -197,6 +238,10 @@ export function MediaRow({
           </button>
         )}
       </div>
-    </GlassCard>
+
+      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-glass-muted">
+        {formatDuration(item.duration)}
+      </span>
+    </div>
   );
 }

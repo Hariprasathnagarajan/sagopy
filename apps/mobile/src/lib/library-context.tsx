@@ -2,12 +2,14 @@ import { createContext, useContext } from "react";
 import type { MediaItem } from "@sagopy/shared";
 import type { useLikes } from "@/hooks/useLikes";
 import type { usePlaylist } from "@/hooks/usePlaylist";
+import type { useHistory } from "@/hooks/useHistory";
 import type { useAuth } from "@/hooks/useAuth";
 
 export interface MobileLibraryContextValue {
   auth: ReturnType<typeof useAuth>;
   likes: ReturnType<typeof useLikes>;
   playlists: ReturnType<typeof usePlaylist>;
+  history: ReturnType<typeof useHistory>;
   openAuthModal: () => void;
   promptAddToPlaylist: (item: MediaItem) => void;
 }

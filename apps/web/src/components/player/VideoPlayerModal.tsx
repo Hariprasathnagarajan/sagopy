@@ -18,6 +18,7 @@ import {
   type VideoAspectRatio,
 } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GlassButton } from "@/components/ui/glass-button";
 import { customSlots } from "@/components/custom";
 import { usePlayer } from "@/hooks/usePlayer";
 
@@ -256,30 +257,30 @@ export function VideoPlayerModal() {
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
+                <GlassButton
+                  size="icon"
+                  variant="accent"
                   onClick={togglePlay}
                   aria-label={player.isPlaying ? "Pause video" : "Play video"}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-canvas transition hover:scale-105"
                 >
                   {player.isPlaying ? (
                     <Pause className="h-4 w-4 fill-current" />
                   ) : (
-                    <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                    <Play className="h-4 w-4 translate-x-[1px] fill-current" />
                   )}
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  size="icon-sm"
+                  variant="subtle"
                   onClick={() => void player.toggleMute()}
                   aria-label="Toggle mute"
-                  className="rounded-full p-2 text-glass-secondary hover:bg-white/10 hover:text-white"
                 >
                   {player.isMuted || player.volume === 0 ? (
                     <VolumeX className="h-4 w-4" />
                   ) : (
                     <Volume2 className="h-4 w-4" />
                   )}
-                </button>
+                </GlassButton>
                 <input
                   type="range"
                   min={0}
@@ -288,45 +289,42 @@ export function VideoPlayerModal() {
                   value={player.isMuted ? 0 : player.volume}
                   onChange={(e) => void player.setVolume(Number(e.target.value))}
                   aria-label="Video volume"
-                  className="sagopy-range w-24"
+                  className="sagopy-range sagopy-range-always-thumb w-24"
                 />
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={cycleSpeed}
-                  className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-glass-primary transition hover:bg-white/20"
-                >
+                <GlassButton size="xs" variant="subtle" onClick={cycleSpeed}>
                   {player.playbackRate}x
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  size="xs"
+                  variant="subtle"
+                  contentClassName="capitalize"
                   onClick={cycleAspect}
-                  className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium capitalize text-glass-primary transition hover:bg-white/20"
                 >
                   {player.aspectRatio}
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  size="icon-sm"
+                  variant="subtle"
                   onClick={() => void togglePip()}
                   aria-label="Picture in Picture"
-                  className="rounded-full border border-white/15 bg-white/10 p-2 text-glass-primary transition hover:bg-white/20"
                 >
                   <PictureInPicture2 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
+                </GlassButton>
+                <GlassButton
+                  size="icon-sm"
+                  variant="subtle"
                   onClick={() => void toggleFullscreen()}
                   aria-label="Toggle fullscreen"
-                  className="rounded-full border border-white/15 bg-white/10 p-2 text-glass-primary transition hover:bg-white/20"
                 >
                   {player.isFullscreen ? (
                     <Minimize2 className="h-4 w-4" />
                   ) : (
                     <Maximize2 className="h-4 w-4" />
                   )}
-                </button>
+                </GlassButton>
               </div>
             </div>
           </GlassCard>
