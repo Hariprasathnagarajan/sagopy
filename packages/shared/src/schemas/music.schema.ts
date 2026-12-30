@@ -127,6 +127,7 @@ export const SearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   type: z.enum(["songs", "all"]).default("songs"),
   provider: SearchProviderFilterSchema.default("all"),
+  lang: z.string().trim().min(2).max(32).optional(),
 });
 export type SearchQuery = z.infer<typeof SearchQuerySchema>;
 

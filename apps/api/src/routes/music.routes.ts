@@ -101,6 +101,32 @@ export function mergeAndDedupeTracks(
   return merged.slice(0, limit);
 }
 
+/**
+ * Stably boosts tracks matching preferred language(s) to the top of results
+ * without hiding other languages or breaking search response shapes.
+ */
+export function boostTracksByLanguages(
+  tracks: Track[],
+  preferredLanguages: string[],
+): Track[] {
+  const normalized = preferredLanguages
+    .map((lang) => lang.trim().toLowerCase())
+    .filter(Boolean);
+  if (normalized.length === 0 || tracks.length <= 1) return tracks;
+
+  const preferredSet = new Set(normalized);
+  const boosted: Track[] = [];
+  const rest: Track[] = [];
+  for (const track of tracks) {
+    if (preferredSet.has(track.language.toLowerCase())) {
+      boosted.push(track);
+    } else {
+      rest.push(track);
+    }
+  }
+  return [...boosted, ...rest];
+}
+
 function detectPlaylistProvider(
   id: string,
   explicit?: string,
@@ -144,8 +170,8 @@ export const musicRoutes: FastifyPluginAsync<MusicRouteOptions> = async (
       throw new BadRequestError("Invalid search parameters", parsed.error.issues);
     }
 
-    const { q, page, limit, type, provider } = parsed.data;
-    const cacheKey = `sg:search:v2:${provider}:${type}:${q.toLowerCase()}:${page}:${limit}`;
+    const { q, page, limit, type, provider, lang } = parsed.data;
+    const cacheKey = `sg:search:v2:${provider}:${type}:${lang?.toLowerCase() ?? "any"}:${q.toLowerCase()}:${page}:${limit}`;
     const cached = await opts.cache.get<SearchResult>(cacheKey);
 
     if (cached) {
@@ -222,12 +248,15 @@ export const musicRoutes: FastifyPluginAsync<MusicRouteOptions> = async (
 
     const saavnTracks = saavnData?.tracks ?? [];
     const ytTracks = ytData?.tracks ?? [];
-    const mergedTracks =
+    const rawMergedTracks =
       provider === "all"
         ? mergeAndDedupeTracks(saavnTracks, ytTracks, limit)
         : provider === "ytmusic"
           ? ytTracks.slice(0, limit)
           : saavnTracks.slice(0, limit);
+    const mergedTracks = lang
+      ? boostTracksByLanguages(rawMergedTracks, [lang])
+      : rawMergedTracks;
 
     const mergedPlaylists = [
       ...(saavnData?.playlists ?? []),

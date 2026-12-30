@@ -16,6 +16,10 @@ import { authRoutes } from "./routes/auth.routes.js";
 import { likesRoutes } from "./routes/likes.routes.js";
 import { playlistsRoutes } from "./routes/playlists.routes.js";
 import { historyRoutes } from "./routes/history.routes.js";
+import { realtimeRoutes } from "./routes/realtime.routes.js";
+import { profileRoutes } from "./routes/profile.routes.js";
+import { devicesRoutes } from "./routes/devices.routes.js";
+import { playbackRoutes } from "./routes/playback.routes.js";
 
 export interface BuiltApp {
   app: FastifyInstance;
@@ -37,6 +41,7 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
     crossOriginResourcePolicy: { policy: "cross-origin" },
   });
 
+  const allowlist = env.corsOriginList.filter((origin) => origin !== "*");
   await app.register(cors, {
     origin: (origin, callback) => {
       if (!origin) {
@@ -44,15 +49,13 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
         return;
       }
       const normalizedOrigin = origin.replace(/\/+$/, "");
-      if (
-        env.corsOriginList.includes("*") ||
-        env.corsOriginList.includes(normalizedOrigin)
-      ) {
+      if (allowlist.includes(normalizedOrigin)) {
         callback(null, true);
         return;
       }
       callback(null, false);
     },
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     exposedHeaders: ["X-Cache"],
@@ -148,6 +151,10 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
   await app.register(likesRoutes);
   await app.register(playlistsRoutes);
   await app.register(historyRoutes);
+  await app.register(realtimeRoutes);
+  await app.register(profileRoutes);
+  await app.register(devicesRoutes);
+  await app.register(playbackRoutes);
 
   app.addHook("onClose", async () => {
     await cache.close();

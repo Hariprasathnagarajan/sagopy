@@ -45,6 +45,9 @@ model User {
   playlists        Playlist[]
   likedSongs       LikedSong[]
   listeningHistory ListeningHistory[]
+  profile          UserProfile?
+  devices          UserDevice[]
+  playbackState    PlaybackState?
 
   @@index([createdAt(sort: Desc)])
   @@map("users")
@@ -149,4 +152,73 @@ model ListeningHistory {
   @@index([trackId, playedAt(sort: Desc)])
   @@index([userId, trackId, playedAt(sort: Desc)])
   @@map("listening_history")
+}
+
+model UserProfile {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String   @unique @map("user_id") @db.Uuid
+  bio                 String   @default("") @db.VarChar(280)
+  country             String   @default("IN") @db.VarChar(64)
+  timezone            String   @default("Asia/Kolkata") @db.VarChar(64)
+  uiLanguage          String   @default("en") @map("ui_language") @db.VarChar(16)
+  preferredAudioLangs String[] @default(["tamil"]) @map("preferred_audio_langs")
+  preferredGenres     String[] @default([]) @map("preferred_genres")
+  audioQuality        String   @default("320kbps") @map("audio_quality") @db.VarChar(16)
+  autoplay            Boolean  @default(true)
+  crossfadeSec        Int      @default(0) @map("crossfade_sec")
+  allowExplicit       Boolean  @default(true) @map("allow_explicit")
+  theme               String   @default("dark") @db.VarChar(24)
+  notificationsOn     Boolean  @default(true) @map("notifications_on")
+  showNowPlaying      Boolean  @default(true) @map("show_now_playing")
+  onboardingCompleted Boolean  @default(false) @map("onboarding_completed")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  deviceKey  String   @map("device_key") @db.VarChar(128)
+  name       String   @db.VarChar(80)
+  platform   String   @db.VarChar(24)
+  isOnline   Boolean  @default(true) @map("is_online")
+  isActive   Boolean  @default(false) @map("is_active")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  userAgent  String?  @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceKey])
+  @@index([userId, isOnline, lastSeenAt(sort: Desc)])
+  @@map("user_devices")
+}
+
+model PlaybackState {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @unique @map("user_id") @db.Uuid
+  activeDeviceId String?  @map("active_device_id") @db.Uuid
+  trackSnapshot  Json?    @map("track_snapshot")
+  queueJson      Json     @default("[]") @map("queue_json")
+  isPlaying      Boolean  @default(false) @map("is_playing")
+  positionMs     BigInt   @default(0) @map("position_ms")
+  updatedAtMs    BigInt   @default(0) @map("updated_at_ms")
+  volume         Float    @default(0.85)
+  isMuted        Boolean  @default(false) @map("is_muted")
+  isShuffled     Boolean  @default(false) @map("is_shuffled")
+  repeatMode     String   @default("off") @map("repeat_mode") @db.VarChar(8)
+  playbackRate   Float    @default(1) @map("playback_rate")
+  version        Int      @default(0)
+  lastCommandId  String?  @map("last_command_id") @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("playback_states")
 }

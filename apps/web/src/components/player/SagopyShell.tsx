@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Library, Music2, Radio, User } from "lucide-react";
+import { Laptop, Library, Music2, Radio, User } from "lucide-react";
 import {
   cn,
   usePlayerStore,
@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLikes } from "@/hooks/useLikes";
 import { usePlaylist } from "@/hooks/usePlaylist";
 import { useHistory } from "@/hooks/useHistory";
+import { useConnect } from "@/hooks/useConnect";
 import { StreamView } from "./StreamView";
 import { LocalMusicView } from "./LocalMusicView";
 import { ProfileView } from "./ProfileView";
@@ -30,6 +31,7 @@ import { QueueDrawer } from "./QueueDrawer";
 import { LibraryDrawer, type LibrarySection } from "./LibraryDrawer";
 import { CreatePlaylistModal } from "./CreatePlaylistModal";
 import { RemotePlaylistModal } from "./RemotePlaylistModal";
+import { DevicesPopover } from "./DevicesPopover";
 
 type TabKey = "stream" | "music" | "profile";
 
@@ -87,11 +89,13 @@ export function SagopyShell() {
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [createPlaylistOpen, setCreatePlaylistOpen] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const [selectedFeaturedPlaylist, setSelectedFeaturedPlaylist] =
     useState<TrendingPlaylist | null>(null);
   const [loadingTrackId, setLoadingTrackId] = useState<string | null>(null);
 
   const auth = useAuth();
+  const connect = useConnect();
   const openAuth = () => setAuthOpen(true);
   const openLibrary = (section: LibrarySection = "likes") => {
     setLibrarySection(section);
@@ -298,6 +302,7 @@ export function SagopyShell() {
             {activeTab === "profile" && (
               <ProfileView
                 auth={auth}
+                connect={connect}
                 likes={likes}
                 playlists={playlists}
                 history={history}
@@ -308,6 +313,7 @@ export function SagopyShell() {
                 }
                 onOpenAuth={openAuth}
                 onOpenLibrary={openLibrary}
+                onOpenDevices={() => setDevicesOpen(true)}
                 onNavigateTab={setActiveTab}
               />
             )}
@@ -374,6 +380,36 @@ export function SagopyShell() {
         onCreatePlaylist={openCreatePlaylist}
       />
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} auth={auth} />
+      <DevicesPopover
+        open={devicesOpen}
+        onClose={() => setDevicesOpen(false)}
+        uiLanguage={connect.profile?.uiLanguage ?? "en"}
+        devices={connect.devices}
+        myDeviceId={connect.myDevice?.id}
+        activeDeviceId={connect.playbackState?.activeDeviceId}
+        isAuthenticated={auth.isAuthenticated}
+        onOpenAuth={openAuth}
+        onRefresh={() => void connect.refreshDevices()}
+        onTransfer={(deviceId) => void connect.transferToDevice(deviceId)}
+        onRenameDevice={(deviceId, name) => connect.renameDevice(deviceId, name)}
+        onRemoveDevice={(deviceId) => void connect.removeDevice(deviceId)}
+      />
+      {connect.autoplayBlocked && (
+        <div className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-accent/40 bg-[#0b1017]/90 px-4 py-2 text-xs text-white shadow-glass-lg backdrop-blur-xl">
+          <span>Browser blocked autoplay — tap to resume synced playback.</span>
+          <GlassButton size="xs" variant="accent" onClick={() => void connect.unlockAutoplay()}>
+            Resume
+          </GlassButton>
+          <button
+            type="button"
+            onClick={connect.dismissAutoplayBanner}
+            className="text-glass-muted hover:text-white"
+            aria-label="Dismiss autoplay banner"
+          >
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

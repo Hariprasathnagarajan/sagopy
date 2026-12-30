@@ -1,10 +1,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
+import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 
 const globalForPrisma = globalThis as unknown as {
   sagopyPrisma?: PrismaClient;
   sagopyPgPool?: Pool;
+  sagopyPoolAttached?: boolean;
 };
 
 function createPrismaClient(): PrismaClient {
@@ -21,6 +23,11 @@ function createPrismaClient(): PrismaClient {
       idleTimeoutMillis: 30_000,
       max: process.env.VERCEL ? 3 : 10,
     });
+
+  if (!globalForPrisma.sagopyPoolAttached && process.env.VERCEL) {
+    attachDatabasePool(pool);
+    globalForPrisma.sagopyPoolAttached = true;
+  }
 
   globalForPrisma.sagopyPgPool = pool;
 

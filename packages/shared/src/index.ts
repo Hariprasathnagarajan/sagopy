@@ -1,6 +1,7 @@
 export * from "./schemas/music.schema.js";
 export * from "./schemas/auth.schema.js";
 export * from "./schemas/library.schema.js";
+export * from "./schemas/connect.schema.js";
 export * from "./schemas/api.schema.js";
 export * from "./types/index.js";
 export * from "./store/player.store.js";
@@ -9,3 +10,4 @@ export * from "./theme/glass-tokens.js";
 export * from "./utils/cn.js";
 export * from "./utils/format.js";
 export * from "./utils/library.js";
+export * from "./i18n/index.js";
