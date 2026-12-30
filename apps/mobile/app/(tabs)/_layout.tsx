@@ -21,41 +21,21 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: "transparent" },
-        tabBarActiveTintColor: "#f8fafc",
-        tabBarInactiveTintColor: "rgba(248, 250, 252, 0.52)",
+        tabBarActiveTintColor: "#ffffff",
+        tabBarInactiveTintColor: "#a7a7a7",
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: "600",
           marginBottom: 4,
         },
         tabBarStyle: {
-          position: "absolute",
-          left: 16,
-          right: 16,
-          bottom: 14,
-          height: 60,
-          borderRadius: 24,
-          borderTopWidth: 1,
-          borderWidth: 1,
-          borderColor: "rgba(255, 255, 255, 0.14)",
-          backgroundColor:
-            Platform.OS === "ios"
-              ? "transparent"
-              : "rgba(18, 22, 30, 0.88)",
-          overflow: "hidden",
+          height: 58,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: "rgba(255, 255, 255, 0.10)",
+          backgroundColor: "#000000",
           elevation: 0,
         },
-        tabBarBackground: () =>
-          Platform.OS === "ios" ? (
-            <BlurView
-              intensity={35}
-              tint="dark"
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: "rgba(255, 255, 255, 0.08)" },
-              ]}
-            />
-          ) : null,
+        tabBarBackground: () => null,
       }}
     >
       <Tabs.Screen

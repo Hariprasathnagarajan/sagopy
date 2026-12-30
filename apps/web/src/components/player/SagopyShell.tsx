@@ -40,7 +40,7 @@ const TAB_KEYS: TabKey[] = ["stream", "music", "profile"];
 
 function SagopyMark() {
   return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-glass-primary shadow-glass backdrop-blur-xl">
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1ed760] text-black">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 128 128"
@@ -206,86 +206,135 @@ export function SagopyShell() {
   ];
 
   return (
-    <div className="relative min-h-screen w-full">
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 md:px-5 md:pt-3.5">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveTab("stream")}
-            className="pointer-events-auto inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-[#0b1017]/55 py-1.5 pl-1.5 pr-4 shadow-[0_10px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl transition hover:border-white/25 hover:bg-[#0b1017]/75"
-          >
-            <SagopyMark />
-            <span className="text-sm font-semibold tracking-tight text-white">
-              Sagopy
-            </span>
-          </button>
+    <div className="relative min-h-screen w-full bg-black text-white">
+      <header className="fixed inset-x-0 top-0 z-40 h-14 bg-black/95 px-3 md:px-4">
+        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab("stream")}
+              className="inline-flex items-center gap-2 rounded-full pr-2 transition hover:opacity-90"
+            >
+              <SagopyMark />
+              <span className="text-base font-bold tracking-tight text-white">
+                Sagopy
+              </span>
+            </button>
 
-          <div className="pointer-events-auto flex items-center gap-2">
-            <GlassButton
-              size="sm"
-              variant="subtle"
+            <nav
+              aria-label="Primary navigation"
+              className="hidden items-center gap-1 rounded-full bg-[#121212] p-1 md:flex"
+            >
+              {TAB_KEYS.map((key, idx) => {
+                const nav = navItems[idx];
+                const active = activeTab === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
+                      active
+                        ? "bg-white text-black"
+                        : "text-[#a7a7a7] hover:text-white",
+                    )}
+                  >
+                    {nav?.icon}
+                    <span>{nav?.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
               onClick={() => setDevicesOpen(true)}
               aria-label={translate(uiLang, "player_devices")}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1f1f1f] px-3 text-xs font-semibold text-[#e5e5e5] transition hover:bg-[#2a2a2a] hover:text-white"
             >
-              <Laptop className="h-3.5 w-3.5" />
+              <Laptop className="h-3.5 w-3.5 text-[#1ed760]" />
               <span className="hidden sm:inline">
                 {translate(uiLang, "player_devices")}
               </span>
-            </GlassButton>
+            </button>
 
-            <GlassButton
-              size="sm"
-              variant="subtle"
+            <button
+              type="button"
               onClick={() => openLibrary("playlists")}
               aria-label={translate(uiLang, "nav_library")}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1f1f1f] px-3 text-xs font-semibold text-[#e5e5e5] transition hover:bg-[#2a2a2a] hover:text-white"
             >
               <Library className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
                 {translate(uiLang, "nav_library")}
               </span>
-            </GlassButton>
+            </button>
 
             {auth.isAuthenticated && auth.user ? (
-              <GlassButton
-                size="sm"
-                variant={activeTab === "profile" ? "accent" : "default"}
+              <button
+                type="button"
                 onClick={() => setActiveTab("profile")}
                 aria-label={translate(uiLang, "nav_profile")}
+                className={cn(
+                  "inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-bold transition",
+                  activeTab === "profile"
+                    ? "bg-[#1ed760] text-black"
+                    : "bg-[#282828] text-white hover:bg-[#333333]",
+                )}
               >
                 <User className="h-3.5 w-3.5" />
-                <span className="hidden max-w-[96px] truncate lg:inline">
+                <span className="hidden max-w-[110px] truncate lg:inline">
                   {auth.user.displayName}
                 </span>
-              </GlassButton>
+              </button>
             ) : (
-              <GlassButton size="sm" variant="accent" onClick={openAuth}>
-                <span>{translate(uiLang, "profile_sign_in")}</span>
-              </GlassButton>
+              <button
+                type="button"
+                onClick={openAuth}
+                className="inline-flex h-8 items-center rounded-full bg-white px-4 text-xs font-bold text-black transition hover:scale-[1.03]"
+              >
+                {translate(uiLang, "profile_sign_in")}
+              </button>
             )}
           </div>
         </div>
       </header>
 
-      {/* Single floating WebGL LiquidNavbar: bottom on mobile, top-center on tablet/desktop */}
-      <div className="pointer-events-auto fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 transition-all duration-300 md:bottom-auto md:top-3">
-        <LiquidNavbar
-          tone="dark"
-          active={Math.max(0, TAB_KEYS.indexOf(activeTab))}
-          onChange={(index) => {
-            const next = TAB_KEYS[index];
-            if (next) setActiveTab(next);
-          }}
-          items={navItems}
-        />
-      </div>
+      {/* Spotify-style flat mobile bottom tab bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-[58px] items-center justify-around border-t border-white/10 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      >
+        {TAB_KEYS.map((key, idx) => {
+          const nav = navItems[idx];
+          const active = activeTab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setActiveTab(key)}
+              className={cn(
+                "flex flex-col items-center gap-1 px-4 py-1 text-[10px] font-semibold transition",
+                active ? "text-white" : "text-[#a7a7a7]",
+              )}
+            >
+              {nav?.icon}
+              <span>{nav?.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       <div
         className={cn(
-          "mx-auto w-full max-w-7xl px-3 pt-20 sm:px-5 md:pt-24",
-          showMiniPlayer ? "pb-48 md:pb-36" : "pb-28 md:pb-14",
+          "mx-auto w-full max-w-[1600px] px-2 pt-[60px] md:px-3",
+          showMiniPlayer ? "pb-36 md:pb-[88px]" : "pb-20 md:pb-6",
         )}
       >
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[264px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-2 lg:grid-cols-[260px_minmax(0,1fr)]">
           <LibrarySidebar
             isAuthenticated={auth.isAuthenticated}
             likes={likes}
@@ -297,7 +346,15 @@ export function SagopyShell() {
             onSelectTab={setActiveTab}
           />
 
-          <main className="min-w-0 flex-1">
+          <main
+            className="min-w-0 flex-1 rounded-lg p-3 sm:p-5"
+            style={{
+              background:
+                activeTab === "stream"
+                  ? "linear-gradient(180deg, color-mix(in srgb, var(--ambient-color) 18%, #121212) 0%, #121212 260px, #121212 100%)"
+                  : "#121212",
+            }}
+          >
             {activeTab === "stream" && (
               <StreamView
                 isLiked={likes.isLiked}

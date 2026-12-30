@@ -38,10 +38,13 @@ export function MiniPlayerBar() {
   const liked = library.likes.isLiked(item);
 
   return (
-    <View className="absolute bottom-24 left-4 right-4 z-40">
-      <GlassCard variant="elevated" padded={false} className="overflow-hidden">
-        <View className="flex-row items-center gap-2.5 px-3.5 py-2.5">
-          <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white/10">
+    <View className="absolute bottom-[64px] left-2 right-2 z-40">
+      <View
+        className="overflow-hidden rounded-md"
+        style={{ backgroundColor: "#242424" }}
+      >
+        <View className="flex-row items-center gap-2.5 px-2.5 py-2">
+          <View className="h-10 w-10 items-center justify-center overflow-hidden rounded bg-[#282828]">
             {item.coverUrl ? (
               <Image
                 source={{ uri: item.coverUrl }}
@@ -49,18 +52,18 @@ export function MiniPlayerBar() {
                 resizeMode="cover"
               />
             ) : (
-              <Text className="text-base text-glass-secondary">♪</Text>
+              <Text className="text-base text-[#a7a7a7]">♪</Text>
             )}
           </View>
 
           <View className="flex-1">
             <Text
               numberOfLines={1}
-              className="text-sm font-semibold text-glass-primary"
+              className="text-sm font-semibold text-white"
             >
               {item.title}
             </Text>
-            <Text numberOfLines={1} className="text-xs text-glass-secondary">
+            <Text numberOfLines={1} className="text-xs text-[#b3b3b3]">
               {item.artist}
             </Text>
           </View>
@@ -72,9 +75,8 @@ export function MiniPlayerBar() {
                 className="h-8 w-8 items-center justify-center rounded-full"
               >
                 <Text
-                  className={`text-base ${
-                    liked ? "text-accent" : "text-glass-muted"
-                  }`}
+                  className="text-base"
+                  style={{ color: liked ? "#1ed760" : "#b3b3b3" }}
                 >
                   {liked ? "♥" : "♡"}
                 </Text>
@@ -83,7 +85,7 @@ export function MiniPlayerBar() {
                 onPress={() => library.promptAddToPlaylist(item)}
                 className="h-8 w-8 items-center justify-center rounded-full"
               >
-                <Text className="text-base text-glass-muted">+</Text>
+                <Text className="text-base text-[#b3b3b3]">+</Text>
               </Pressable>
             </View>
           ) : null}
@@ -93,7 +95,7 @@ export function MiniPlayerBar() {
               onPress={() => void player.previous()}
               className="h-8 w-8 items-center justify-center rounded-full"
             >
-              <Text className="text-sm text-glass-secondary">⏮</Text>
+              <Text className="text-sm text-[#e5e5e5]">⏮</Text>
             </Pressable>
             <Pressable
               onPress={() => void player.togglePlayPause()}
@@ -107,18 +109,18 @@ export function MiniPlayerBar() {
               onPress={() => void player.next()}
               className="h-8 w-8 items-center justify-center rounded-full"
             >
-              <Text className="text-sm text-glass-secondary">⏭</Text>
+              <Text className="text-sm text-[#e5e5e5]">⏭</Text>
             </Pressable>
           </View>
         </View>
 
-        <View className="h-0.5 w-full bg-white/10">
+        <View className="h-[2px] w-full bg-white/20">
           <View
-            style={{ width: `${ratio}%`, backgroundColor: player.ambientColor }}
+            style={{ width: `${ratio}%`, backgroundColor: "#ffffff" }}
             className="h-full"
           />
         </View>
-      </GlassCard>
+      </View>
     </View>
   );
 }

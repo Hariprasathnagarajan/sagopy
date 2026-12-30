@@ -90,24 +90,9 @@ export function MiniPlayerBar({
   const volumePct = Math.min(100, Math.max(0, volumeLevel * 100));
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(4.9rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-7xl px-3 md:bottom-4 md:z-40 md:px-4">
-      <GlassCard
-        variant="elevated"
-        glow
-        padded={false}
-        className="relative overflow-visible rounded-2xl border-white/18 bg-[#0b1017]/68 px-3 py-2.5 shadow-[0_18px_52px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.2)] md:rounded-3xl md:px-5 md:py-3"
-      >
-        {/* Dynamic top ambient hairline */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-6 top-0 h-px opacity-80"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, color-mix(in srgb, var(--ambient-color) 75%, white), transparent)",
-          }}
-        />
-
-        <div className="flex items-center gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] md:gap-4">
+    <div className="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-30 px-2 md:bottom-0 md:z-40 md:px-0">
+      <div className="relative overflow-visible rounded-md bg-[#242424] px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] md:h-[72px] md:rounded-none md:border-t md:border-white/5 md:bg-black md:px-4 md:py-0 md:shadow-none">
+        <div className="flex h-full items-center gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] md:gap-4">
           {/* LEFT: Album Art + Track Meta + Like/Add */}
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
@@ -116,13 +101,7 @@ export function MiniPlayerBar({
               aria-label="Expand now playing view"
               className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-90"
             >
-              <div
-                className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/18 bg-white/8 md:h-[52px] md:w-[52px]"
-                style={{
-                  boxShadow:
-                    "0 8px 22px color-mix(in srgb, var(--ambient-color) 25%, rgba(0,0,0,0.45))",
-                }}
-              >
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-[#282828] md:h-14 md:w-14">
                 {item.coverUrl ? (
                   <img
                     src={item.coverUrl}
@@ -239,11 +218,11 @@ export function MiniPlayerBar({
                 <SkipBack className="h-4 w-4 fill-current" />
               </button>
 
-              <GlassButton
-                size="icon"
-                variant="accent"
+              <button
+                type="button"
                 onClick={() => void player.togglePlayPause()}
                 aria-label={player.isPlaying ? "Pause" : "Play"}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
               >
                 {player.isBuffering ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -252,7 +231,7 @@ export function MiniPlayerBar({
                 ) : (
                   <Play className="h-4 w-4 translate-x-[1px] fill-current" />
                 )}
-              </GlassButton>
+              </button>
 
               <button
                 type="button"
@@ -359,14 +338,10 @@ export function MiniPlayerBar({
         </div>
 
         {/* Mobile slim progress strip */}
-        <div className="pointer-events-none mt-2 h-[2.5px] w-full overflow-hidden rounded-full bg-white/12 md:hidden">
+        <div className="pointer-events-none mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-white/20 md:hidden">
           <div
-            className="h-full rounded-full transition-[width] duration-200"
-            style={{
-              width: `${progressPct}%`,
-              background:
-                "linear-gradient(90deg, var(--ambient-color), #f8fafc)",
-            }}
+            className="h-full rounded-full bg-white transition-[width] duration-200"
+            style={{ width: `${progressPct}%` }}
           />
         </div>
 
@@ -375,7 +350,7 @@ export function MiniPlayerBar({
             {player.error}
           </p>
         )}
-      </GlassCard>
+      </div>
     </div>
   );
 }

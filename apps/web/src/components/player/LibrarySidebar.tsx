@@ -47,36 +47,32 @@ export function LibrarySidebar({
 
   return (
     <aside className="hidden lg:flex lg:flex-col">
-      <div className="sticky top-24 flex max-h-[calc(100vh-11.5rem)] flex-col">
-        <GlassCard
-          variant="subtle"
-          padded={false}
-          className="flex min-h-0 flex-1 flex-col rounded-3xl p-4"
-        >
-          <div className="mb-3 flex items-center justify-between gap-2 px-1">
+      <div className="sticky top-[72px] flex max-h-[calc(100vh-10rem)] flex-col">
+        <div className="flex min-h-0 flex-1 flex-col rounded-lg bg-[#121212] p-3">
+          <div className="mb-3 flex items-center justify-between gap-2 px-1.5">
             <button
               type="button"
               onClick={() => onOpenLibrary("playlists")}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-glass-primary transition hover:text-white"
+              className="inline-flex items-center gap-2.5 text-sm font-bold text-[#a7a7a7] transition hover:text-white"
             >
-              <Library className="h-4 w-4 text-accent" />
-              <span>Library</span>
+              <Library className="h-5 w-5" />
+              <span>Your Library</span>
             </button>
-            <GlassButton
-              size="icon-sm"
-              variant="subtle"
+            <button
+              type="button"
               aria-label="Create playlist"
               title="Create playlist"
               onClick={() => setCreating((prev) => !prev)}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#a7a7a7] transition hover:bg-[#1f1f1f] hover:text-white"
             >
-              <Plus className="h-3.5 w-3.5" />
-            </GlassButton>
+              <Plus className="h-4 w-4" />
+            </button>
           </div>
 
           {creating && (
             <form
               onSubmit={(e) => void handleCreate(e)}
-              className="mb-3 flex items-center gap-1.5"
+              className="mb-3 flex items-center gap-1.5 px-1"
             >
               <input
                 type="text"
@@ -84,28 +80,31 @@ export function LibrarySidebar({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Playlist name..."
-                className="min-w-0 flex-1 rounded-full border border-white/15 bg-white/8 px-3 py-1.5 text-xs text-glass-primary placeholder:text-glass-muted focus:border-white/30 focus:outline-none"
+                className="min-w-0 flex-1 rounded-full bg-[#242424] px-3 py-1.5 text-xs text-white placeholder:text-[#a7a7a7] focus:outline-none focus:ring-1 focus:ring-white"
               />
-              <GlassButton type="submit" size="xs" variant="accent">
+              <button
+                type="submit"
+                className="rounded-full bg-[#1ed760] px-3 py-1.5 text-xs font-bold text-black transition hover:brightness-105"
+              >
                 Add
-              </GlassButton>
+              </button>
             </form>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <button
               type="button"
               onClick={() => onSelectTab("music")}
-              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/10"
+              className="flex w-full items-center gap-3 rounded-md p-2 text-left transition hover:bg-[#1f1f1f]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-accent">
-                <Music2 className="h-4 w-4" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#282828] text-[#1ed760]">
+                <Music2 className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-glass-primary">
+                <p className="truncate text-sm font-medium text-white">
                   Local Music
                 </p>
-                <p className="truncate text-[11px] tabular-nums text-glass-muted">
+                <p className="truncate text-xs tabular-nums text-[#a7a7a7]">
                   {localAudioCount} files
                 </p>
               </div>
@@ -114,17 +113,17 @@ export function LibrarySidebar({
             <button
               type="button"
               onClick={() => onOpenLibrary("likes")}
-              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/10"
+              className="flex w-full items-center gap-3 rounded-md p-2 text-left transition hover:bg-[#1f1f1f]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400/75 via-teal-500/70 to-sky-500/70 text-white">
-                <Heart className="h-4 w-4 fill-current" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-gradient-to-br from-[#450af5] to-[#8e8ee5] text-white">
+                <Heart className="h-5 w-5 fill-current" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-glass-primary">
+                <p className="truncate text-sm font-medium text-white">
                   Liked Songs
                 </p>
-                <p className="truncate text-[11px] text-glass-muted">
-                  {isAuthenticated ? `${likes.likedSongs.length} saved` : "Sign in"}
+                <p className="truncate text-xs text-[#a7a7a7]">
+                  {isAuthenticated ? `${likes.likedSongs.length} songs` : "Sign in"}
                 </p>
               </div>
             </button>
@@ -132,27 +131,27 @@ export function LibrarySidebar({
             <button
               type="button"
               onClick={() => onOpenLibrary("history")}
-              className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/10"
+              className="flex w-full items-center gap-3 rounded-md p-2 text-left transition hover:bg-[#1f1f1f]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/8 text-glass-primary">
-                <Clock className="h-4 w-4" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[#282828] text-[#b3b3b3]">
+                <Clock className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-glass-primary">
-                  Recent
+                <p className="truncate text-sm font-medium text-white">
+                  Recently Played
                 </p>
-                <p className="truncate text-[11px] text-glass-muted">
+                <p className="truncate text-xs text-[#a7a7a7]">
                   {isAuthenticated ? `${history.history.length} plays` : "History"}
                 </p>
               </div>
             </button>
           </div>
 
-          <div className="my-3 h-px bg-white/10" />
+          <div className="my-2.5 h-px bg-white/10" />
 
-          <div className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
+          <div className="no-scrollbar min-h-0 flex-1 space-y-0.5 overflow-y-auto">
             {playlists.playlists.length === 0 ? (
-              <p className="px-2 py-3 text-center text-xs text-glass-muted">
+              <p className="px-2 py-3 text-center text-xs text-[#a7a7a7]">
                 No playlists yet. Click + above to create one.
               </p>
             ) : (
@@ -165,11 +164,11 @@ export function LibrarySidebar({
                     onOpenLibrary("playlists");
                   }}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-white/10",
-                    playlists.activePlaylist?.id === pl.id && "bg-white/10",
+                    "flex w-full items-center gap-3 rounded-md p-2 text-left transition hover:bg-[#1f1f1f]",
+                    playlists.activePlaylist?.id === pl.id && "bg-[#232323]",
                   )}
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/5 text-glass-secondary">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-[#282828] text-[#b3b3b3]">
                     {pl.coverUrl ? (
                       <img
                         src={pl.coverUrl}
@@ -177,23 +176,23 @@ export function LibrarySidebar({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <ListMusic className="h-3.5 w-3.5" />
+                      <ListMusic className="h-4 w-4" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-glass-primary">
+                    <p className="truncate text-sm font-medium text-white">
                       {pl.name}
                     </p>
-                    <p className="truncate text-[10px] text-glass-muted">
-                      {pl.trackCount} tracks
+                    <p className="truncate text-xs text-[#a7a7a7]">
+                      {pl.trackCount} songs
                     </p>
                   </div>
                 </button>
               ))
             )}
             {!isAuthenticated && (
-              <div className="mt-2 space-y-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                <p className="text-[11px] leading-relaxed text-glass-muted">
+              <div className="mt-2 space-y-2 rounded-lg bg-[#242424] p-3">
+                <p className="text-xs leading-relaxed text-[#b3b3b3]">
                   Guest playlists stay on this device. Sign in to sync.
                 </p>
                 <GlassButton size="xs" variant="accent" onClick={onOpenAuth}>
@@ -202,7 +201,7 @@ export function LibrarySidebar({
               </div>
             )}
           </div>
-        </GlassCard>
+        </div>
       </div>
     </aside>
   );
