@@ -1,13 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
   "framework": null,
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile --prod=false",
-  "buildCommand": "cd ../.. && pnpm --filter @sagopy/shared build && pnpm --filter @sagopy/db build && pnpm --filter @sagopy/api build",
+  "buildCommand": "cd ../.. && pnpm --filter @sagopy/shared build && pnpm --filter @sagopy/db build && pnpm --filter @sagopy/api build && mkdir -p public",
   "functions": {
     "api/index.ts": {
-      "maxDuration": 30,
-      "memory": 512
+      "maxDuration": 30
     }
   },
   "rewrites": [
