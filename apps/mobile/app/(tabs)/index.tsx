@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -22,18 +22,38 @@ import { useTrending } from "@/hooks/useTrending";
 import { useMobileLibrary } from "@/lib/library-context";
 
 const LANGUAGES: TrendingQuery["language"][] = [
+  "tamil",
+  "malayalam",
   "hindi",
   "english",
-  "punjabi",
-  "tamil",
   "telugu",
+  "punjabi",
 ];
+
+const SUPPORTED_TRENDING_LANGS = new Set<string>(LANGUAGES);
 
 export default function StreamScreen() {
   const player = usePlayer();
   const library = useMobileLibrary();
-  const search = useSearch(320, 24);
-  const trending = useTrending("hindi", 20);
+  const preferredLangRaw =
+    library.connect.profile?.preferredAudioLangs?.[0]?.toLowerCase() ?? null;
+  const preferredTrendingLang: TrendingQuery["language"] =
+    preferredLangRaw && SUPPORTED_TRENDING_LANGS.has(preferredLangRaw)
+      ? (preferredLangRaw as TrendingQuery["language"])
+      : "tamil";
+
+  const trending = useTrending(preferredTrendingLang, 20);
+  const search = useSearch(320, 24, preferredLangRaw ?? trending.language);
+
+  useEffect(() => {
+    if (
+      preferredLangRaw &&
+      SUPPORTED_TRENDING_LANGS.has(preferredLangRaw) &&
+      trending.language !== preferredLangRaw
+    ) {
+      trending.setLanguage(preferredLangRaw as TrendingQuery["language"]);
+    }
+  }, [preferredLangRaw, trending.language, trending.setLanguage]);
 
   const isSearching = search.query.trim().length > 0;
   const items = useMemo<MediaItem[]>(() => {

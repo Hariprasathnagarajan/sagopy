@@ -70,6 +70,51 @@ export function usePlaylist(_onAuthRequired?: () => void) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const migrateGuestPlaylistsIfNeeded = useCallback(async () => {
+    const guestList = readGuestPlaylists();
+    if (guestList.length === 0) return;
+
+    try {
+      for (const guest of guestList) {
+        const created = await apiRequest<PlaylistSummary>("/api/playlists", {
+          method: "POST",
+          body: JSON.stringify({
+            name: guest.name,
+            description: guest.description ?? undefined,
+            isPublic: false,
+          }),
+        });
+        for (const entry of guest.tracks) {
+          const t = entry.track;
+          await apiRequest(`/api/playlists/${created.id}/tracks`, {
+            method: "POST",
+            body: JSON.stringify({
+              track: {
+                jiosaavnId: t.jiosaavnId,
+                title: t.title,
+                artistName: t.artistName,
+                albumId: t.albumId ?? null,
+                albumName: t.albumName ?? null,
+                language: t.language,
+                durationSec: t.durationSec,
+                releaseYear: t.releaseYear ?? null,
+                explicit: t.explicit,
+                hasLyrics: t.hasLyrics,
+                imageUrl: t.imageUrl ?? null,
+                imageThumbUrl: t.imageThumbUrl ?? null,
+                accentColor: t.accentColor ?? "#14b8a6",
+                permalinkUrl: t.permalinkUrl ?? null,
+              },
+            }),
+          }).catch(() => {});
+        }
+      }
+      writeGuestPlaylists([]);
+    } catch {
+      // Preserve guest playlists locally if migration fails transiently.
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     if (!useAuthStore.getState().isAuthenticated) {
       const guest = readGuestPlaylists();
@@ -84,6 +129,7 @@ export function usePlaylist(_onAuthRequired?: () => void) {
     setIsLoading(true);
     setError(null);
     try {
+      await migrateGuestPlaylistsIfNeeded();
       const data = await apiRequest<PlaylistSummary[]>("/api/playlists");
       setPlaylists(data);
     } catch (err) {
@@ -91,7 +137,7 @@ export function usePlaylist(_onAuthRequired?: () => void) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [migrateGuestPlaylistsIfNeeded]);
 
   useEffect(() => {
     void refresh();

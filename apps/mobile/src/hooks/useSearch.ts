@@ -5,7 +5,11 @@ const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:4000"
 ).replace(/\/+$/, "");
 
-export function useSearch(debounceMs = 300, limit = 20) {
+export function useSearch(
+  debounceMs = 300,
+  limit = 20,
+  lang?: string | null,
+) {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<SearchResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -31,7 +35,10 @@ export function useSearch(debounceMs = 300, limit = 20) {
       setError(null);
 
       try {
-        const url = `${API_BASE_URL}/api/search?q=${encodeURIComponent(trimmed)}&page=${encodeURIComponent(String(page))}&limit=${encodeURIComponent(String(limit))}`;
+        const langParam = lang?.trim()
+          ? `&lang=${encodeURIComponent(lang.trim())}`
+          : "";
+        const url = `${API_BASE_URL}/api/search?q=${encodeURIComponent(trimmed)}&page=${encodeURIComponent(String(page))}&limit=${encodeURIComponent(String(limit))}${langParam}`;
 
         const response = await fetch(url, {
           signal: controller.signal,
@@ -54,7 +61,7 @@ export function useSearch(debounceMs = 300, limit = 20) {
         }
       }
     },
-    [limit],
+    [lang, limit],
   );
 
   useEffect(() => {

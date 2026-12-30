@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
   Disc3,
@@ -35,6 +35,7 @@ import { useTrending } from "@/hooks/useTrending";
 import {
   LANGUAGE_OPTIONS,
   useLanguagePreference,
+  type MusicLanguage,
 } from "@/hooks/useLanguagePreference";
 import { LanguagePickerModal } from "./LanguagePickerModal";
 import { MediaRow } from "./MediaRow";
@@ -42,6 +43,7 @@ import { MediaRow } from "./MediaRow";
 const LANGUAGE_LABEL_MAP = new Map(
   LANGUAGE_OPTIONS.map((opt) => [opt.value, opt.label]),
 );
+const VALID_MUSIC_LANGS = new Set<string>(LANGUAGE_OPTIONS.map((opt) => opt.value));
 
 const PROVIDERS: Array<{ value: SearchProviderFilter; label: string }> = [
   { value: "all", label: "All Sources" },
@@ -54,6 +56,8 @@ export interface StreamViewProps {
   onToggleLike: (item: MediaItem) => void;
   playlists: PlaylistSummary[];
   isGuestMode?: boolean;
+  preferredAudioLangs?: string[];
+  onSyncAudioLanguages?: (langs: string[]) => void;
   onAddToPlaylist: (playlistId: string, item: MediaItem) => void;
   onCreatePlaylist: () => void;
   onOpenUserPlaylist: (playlistId: string) => void;
@@ -66,6 +70,8 @@ export function StreamView({
   onToggleLike,
   playlists,
   isGuestMode = false,
+  preferredAudioLangs,
+  onSyncAudioLanguages,
   onAddToPlaylist,
   onCreatePlaylist,
   onOpenUserPlaylist,
@@ -76,7 +82,33 @@ export function StreamView({
   const [searchTab, setSearchTab] = useState<"songs" | "albums" | "artists" | "playlists">("songs");
   const [languageModalOpen, setLanguageModalOpen] = useState(false);
   const langPref = useLanguagePreference();
-  const search = useSearch({ debounceMs: 320, limit: 24, type: "all" });
+  const lastProfileLangSigRef = useRef("");
+
+  // Sync profile preferredAudioLangs into local language state whenever Profile updates.
+  useEffect(() => {
+    if (!preferredAudioLangs || preferredAudioLangs.length === 0) return;
+    const valid = preferredAudioLangs.filter((l): l is MusicLanguage =>
+      VALID_MUSIC_LANGS.has(l),
+    );
+    if (valid.length === 0) return;
+    const sig = valid.join(",");
+    if (sig === lastProfileLangSigRef.current) return;
+    lastProfileLangSigRef.current = sig;
+    langPref.saveLanguages(valid);
+  }, [langPref, preferredAudioLangs]);
+
+  const handleSaveLanguages = (langs: MusicLanguage[]) => {
+    lastProfileLangSigRef.current = langs.join(",");
+    langPref.saveLanguages(langs);
+    onSyncAudioLanguages?.(langs);
+  };
+
+  const search = useSearch({
+    debounceMs: 320,
+    limit: 24,
+    type: "all",
+    lang: langPref.activeLanguage,
+  });
   const trending = useTrending(langPref.activeLanguage, 20);
 
   const isSearching = search.query.trim().length > 0;
@@ -787,7 +819,7 @@ export function StreamView({
         open={langPref.needsSelection || languageModalOpen}
         required={langPref.needsSelection}
         initialSelected={langPref.selectedLanguages}
-        onSave={langPref.saveLanguages}
+        onSave={handleSaveLanguages}
         onClose={() => setLanguageModalOpen(false)}
       />
     </div>

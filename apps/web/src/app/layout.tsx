@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Sagopy — Liquid Glass Music Player",
+  title: "Sagopy",
   description:
     "Stream music and play your local audio files in one minimal liquid glass player.",
 };

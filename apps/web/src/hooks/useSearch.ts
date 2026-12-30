@@ -13,6 +13,7 @@ export interface UseSearchOptions {
   limit?: number;
   type?: "songs" | "all";
   initialProvider?: SearchProviderFilter;
+  lang?: string | null;
 }
 
 export function useSearch(options: UseSearchOptions = {}) {
@@ -21,6 +22,7 @@ export function useSearch(options: UseSearchOptions = {}) {
     limit = 20,
     type = "songs",
     initialProvider = "all",
+    lang,
   } = options;
 
   const [query, setQuery] = useState("");
@@ -60,6 +62,9 @@ export function useSearch(options: UseSearchOptions = {}) {
         url.searchParams.set("limit", String(limit));
         url.searchParams.set("type", type);
         url.searchParams.set("provider", activeProvider);
+        if (lang) {
+          url.searchParams.set("lang", lang);
+        }
 
         const response = await fetch(url, { signal: controller.signal });
         const payload = (await response.json()) as ApiResponse<SearchResult>;
@@ -80,7 +85,7 @@ export function useSearch(options: UseSearchOptions = {}) {
         }
       }
     },
-    [limit, provider, type],
+    [lang, limit, provider, type],
   );
 
   useEffect(() => {

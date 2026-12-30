@@ -174,6 +174,9 @@ export function ProfileView({
         onboardingCompleted: true,
       };
       await connect.updateProfile(payload);
+      if (payload.displayName || payload.avatarUrl !== undefined) {
+        await auth.refreshMe();
+      }
       setSaveMessage(translate(selectedUiLang, "profile_saved"));
       setTimeout(() => setSaveMessage(null), 2500);
     } catch (err) {

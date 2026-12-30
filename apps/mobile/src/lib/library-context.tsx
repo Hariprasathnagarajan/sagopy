@@ -5,9 +5,11 @@ import type { usePlaylist } from "@/hooks/usePlaylist";
 import type { useHistory } from "@/hooks/useHistory";
 import type { useLocalMedia } from "@/hooks/useLocalMedia";
 import type { useAuth } from "@/hooks/useAuth";
+import type { useConnect } from "@/hooks/useConnect";
 
 export interface MobileLibraryContextValue {
   auth: ReturnType<typeof useAuth>;
+  connect: ReturnType<typeof useConnect>;
   likes: ReturnType<typeof useLikes>;
   playlists: ReturnType<typeof usePlaylist>;
   history: ReturnType<typeof useHistory>;

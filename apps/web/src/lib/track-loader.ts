@@ -7,24 +7,38 @@ import {
 } from "@sagopy/shared";
 import { apiRequest } from "./api-client";
 
-const resolvedTrackCache = new Map<string, Track>();
+interface CachedTrackEntry {
+  track: Track;
+  expiresAt: number;
+}
+
+const resolvedTrackCache = new Map<string, CachedTrackEntry>();
+const YTMUSIC_CACHE_TTL_MS = 150_000; // 2.5 minutes (signed URLs expire)
+const JIOSAAVN_CACHE_TTL_MS = 15 * 60_000; // 15 minutes
 
 /**
- * Fetches fresh canonical + decrypted stream metadata for a JioSaavn track ID
- * (using an in-memory session cache so repeated clicks start instantaneously).
+ * Fetches fresh canonical + decrypted stream metadata for a JioSaavn or
+ * YouTube Music track ID with provider-aware TTL caching.
  */
 export async function resolveLibraryTrack(
   libraryTrack: LibraryTrack,
   quality: AudioQuality,
 ): Promise<MediaItem> {
   const cached = resolvedTrackCache.get(libraryTrack.jiosaavnId);
-  if (cached) {
-    return trackToMediaItem(cached, quality);
+  if (cached && Date.now() < cached.expiresAt) {
+    return trackToMediaItem(cached.track, quality);
   }
   const track = await apiRequest<Track>(
     `/api/song/${encodeURIComponent(libraryTrack.jiosaavnId)}`,
   );
-  resolvedTrackCache.set(libraryTrack.jiosaavnId, track);
+  const ttlMs =
+    libraryTrack.jiosaavnId.startsWith("ytmusic:") || track.provider === "ytmusic"
+      ? YTMUSIC_CACHE_TTL_MS
+      : JIOSAAVN_CACHE_TTL_MS;
+  resolvedTrackCache.set(libraryTrack.jiosaavnId, {
+    track,
+    expiresAt: Date.now() + ttlMs,
+  });
   return trackToMediaItem(track, quality);
 }
 

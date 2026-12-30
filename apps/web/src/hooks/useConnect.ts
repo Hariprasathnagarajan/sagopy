@@ -72,6 +72,8 @@ export function useConnect() {
 
   const versionRef = useRef(0);
   const myDeviceIdRef = useRef<string | null>(null);
+  const lastRemoteApplyAtRef = useRef(0);
+  const lastLocalSnapshotRef = useRef<string>("");
 
   const applyRemotePlaybackState = useCallback((incoming: PlaybackStateDTO) => {
     if (incoming.version < versionRef.current) return;
@@ -81,10 +83,14 @@ export function useConnect() {
 
     const store = usePlayerStore.getState();
     const myId = myDeviceIdRef.current;
+    const anotherDeviceIsActive = Boolean(
+      incoming.activeDeviceId && myId && incoming.activeDeviceId !== myId,
+    );
     const isMeActive = Boolean(myId && incoming.activeDeviceId === myId);
 
-    // Active-device audio mutex: pause locally if another device owns playback.
-    if (!isMeActive && store.isPlaying) {
+    // Active-device audio mutex: pause locally ONLY when a *different* device owns playback.
+    if (anotherDeviceIsActive && store.isPlaying) {
+      lastRemoteApplyAtRef.current = Date.now();
       void store.pause();
     }
 
@@ -93,6 +99,7 @@ export function useConnect() {
       const snap = incoming.trackSnapshot;
       const liveSec =
         computeLivePositionMs(incoming, incoming.serverNowMs - Date.now()) / 1000;
+      lastRemoteApplyAtRef.current = Date.now();
       usePlayerStore.setState({
         currentItem: {
           id:
@@ -119,6 +126,7 @@ export function useConnect() {
     }
 
     if (isMeActive && incoming.isPlaying && !store.isPlaying && store.currentItem) {
+      lastRemoteApplyAtRef.current = Date.now();
       void store.resume().catch((err: unknown) => {
         if (err instanceof Error && err.name === "NotAllowedError") {
           setAutoplayBlocked(true);
@@ -387,6 +395,52 @@ export function useConnect() {
     sendHeartbeat,
     user?.id,
   ]);
+
+  // Publish local online playback state transitions (PLAY / PAUSE) so Postgres stays authoritative.
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+
+    const unsub = usePlayerStore.subscribe((state, prev) => {
+      if (!myDeviceIdRef.current) return;
+      if (Date.now() - lastRemoteApplyAtRef.current < 1_500) return;
+
+      const item = state.currentItem;
+      if (!item || item.source !== "online") return;
+
+      const itemChanged = item.id !== prev.currentItem?.id;
+      const playChanged = state.isPlaying !== prev.isPlaying;
+      if (!itemChanged && !playChanged) return;
+
+      const key = `${item.id}:${state.isPlaying ? "1" : "0"}`;
+      if (lastLocalSnapshotRef.current === key) return;
+      lastLocalSnapshotRef.current = key;
+
+      const rawId =
+        item.trackMeta?.id ?? item.id.replace(/^online:(ytmusic:|jiosaavn:)?/, "");
+      const provider =
+        item.provider ??
+        item.trackMeta?.provider ??
+        (item.id.startsWith("online:ytmusic:") ? "ytmusic" : "jiosaavn");
+
+      void sendCommand({
+        type: state.isPlaying ? (itemChanged ? "PLAY" : "RESUME") : "PAUSE",
+        isPlaying: state.isPlaying,
+        positionMs: Math.round(Math.max(0, state.positionSec * 1000)),
+        trackSnapshot: {
+          id: rawId,
+          provider,
+          title: item.title,
+          artist: item.artist,
+          albumName: item.albumName ?? null,
+          coverUrl: item.coverUrl ?? null,
+          durationSec: Math.max(0, item.duration || 0),
+          accentColor: item.accentColor || "#14b8a6",
+        },
+      });
+    });
+
+    return () => unsub();
+  }, [isAuthenticated, sendCommand, user?.id]);
 
   const isThisDeviceActive = Boolean(
     myDevice?.id && playbackState?.activeDeviceId === myDevice.id,

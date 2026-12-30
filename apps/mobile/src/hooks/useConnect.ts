@@ -48,6 +48,8 @@ export function useConnect() {
   const versionRef = useRef(0);
   const myDeviceIdRef = useRef<string | null>(null);
   const myDeviceKeyRef = useRef<string | null>(null);
+  const lastRemoteApplyAtRef = useRef(0);
+  const lastLocalSnapshotRef = useRef<string>("");
 
   const applyRemotePlaybackState = useCallback((incoming: PlaybackStateDTO) => {
     if (incoming.version < versionRef.current) return;
@@ -56,11 +58,13 @@ export function useConnect() {
     setPlaybackState(incoming);
 
     const store = usePlayerStore.getState();
-    const isMeActive = Boolean(
-      myDeviceIdRef.current && incoming.activeDeviceId === myDeviceIdRef.current,
+    const myId = myDeviceIdRef.current;
+    const anotherDeviceIsActive = Boolean(
+      incoming.activeDeviceId && myId && incoming.activeDeviceId !== myId,
     );
 
-    if (!isMeActive && store.isPlaying) {
+    if (anotherDeviceIsActive && store.isPlaying) {
+      lastRemoteApplyAtRef.current = Date.now();
       void store.pause();
     }
 
@@ -68,6 +72,7 @@ export function useConnect() {
       const snap = incoming.trackSnapshot;
       const liveSec =
         computeLivePositionMs(incoming, incoming.serverNowMs - Date.now()) / 1000;
+      lastRemoteApplyAtRef.current = Date.now();
       usePlayerStore.setState({
         currentItem: {
           id:
@@ -264,6 +269,85 @@ export function useConnect() {
     user?.id,
   ]);
 
+  const sendCommand = useCallback(
+    async (
+      partial: Omit<
+        {
+          type: "PLAY" | "PAUSE" | "RESUME" | "SEEK" | "SYNC_POSITION";
+          isPlaying?: boolean;
+          positionMs?: number;
+          trackSnapshot?: PlaybackStateDTO["trackSnapshot"];
+        },
+        never
+      >,
+    ) => {
+      if (!useAuthStore.getState().isAuthenticated || !myDeviceIdRef.current) return null;
+      try {
+        const dto = await apiRequest<PlaybackStateDTO>("/api/playback/command", {
+          method: "POST",
+          body: JSON.stringify({
+            ...partial,
+            commandId: `mob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            deviceId: myDeviceIdRef.current,
+            expectedVersion: versionRef.current || undefined,
+            clientSentAtMs: Date.now(),
+          }),
+        });
+        applyRemotePlaybackState(dto);
+        return dto;
+      } catch {
+        await refreshPlaybackState();
+        return null;
+      }
+    },
+    [applyRemotePlaybackState, refreshPlaybackState],
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+
+    const unsub = usePlayerStore.subscribe((state, prev) => {
+      if (!myDeviceIdRef.current) return;
+      if (Date.now() - lastRemoteApplyAtRef.current < 1_500) return;
+
+      const item = state.currentItem;
+      if (!item || item.source !== "online") return;
+
+      const itemChanged = item.id !== prev.currentItem?.id;
+      const playChanged = state.isPlaying !== prev.isPlaying;
+      if (!itemChanged && !playChanged) return;
+
+      const key = `${item.id}:${state.isPlaying ? "1" : "0"}`;
+      if (lastLocalSnapshotRef.current === key) return;
+      lastLocalSnapshotRef.current = key;
+
+      const rawId =
+        item.trackMeta?.id ?? item.id.replace(/^online:(ytmusic:|jiosaavn:)?/, "");
+      const provider =
+        item.provider ??
+        item.trackMeta?.provider ??
+        (item.id.startsWith("online:ytmusic:") ? "ytmusic" : "jiosaavn");
+
+      void sendCommand({
+        type: state.isPlaying ? (itemChanged ? "PLAY" : "RESUME") : "PAUSE",
+        isPlaying: state.isPlaying,
+        positionMs: Math.round(Math.max(0, state.positionSec * 1000)),
+        trackSnapshot: {
+          id: rawId,
+          provider,
+          title: item.title,
+          artist: item.artist,
+          albumName: item.albumName ?? null,
+          coverUrl: item.coverUrl ?? null,
+          durationSec: Math.max(0, item.duration || 0),
+          accentColor: item.accentColor || "#14b8a6",
+        },
+      });
+    });
+
+    return () => unsub();
+  }, [isAuthenticated, sendCommand, user?.id]);
+
   return {
     transport,
     devices,
@@ -275,6 +359,7 @@ export function useConnect() {
     refreshPlaybackState,
     refreshProfile,
     updateProfile,
+    sendCommand,
     transferToDevice,
   };
 }

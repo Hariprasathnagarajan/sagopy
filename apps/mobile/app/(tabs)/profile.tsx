@@ -12,7 +12,6 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { DevicesModal } from "@/components/player/DevicesModal";
 import { useMobileLibrary } from "@/lib/library-context";
 import { usePlayer } from "@/hooks/usePlayer";
-import { useConnect } from "@/hooks/useConnect";
 
 const QUALITIES: AudioQuality[] = ["96kbps", "160kbps", "320kbps"];
 const UI_LANGS: UiLanguage[] = ["en", "ta", "ml", "hi"];
@@ -30,7 +29,7 @@ function getInitials(displayName?: string | null, email?: string | null): string
 export default function ProfileScreen() {
   const library = useMobileLibrary();
   const player = usePlayer();
-  const connect = useConnect();
+  const connect = library.connect;
   const [devicesVisible, setDevicesVisible] = useState(false);
 
   const profile = connect.profile;

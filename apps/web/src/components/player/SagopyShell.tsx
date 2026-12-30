@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Laptop, Library, Music2, Radio, User } from "lucide-react";
 import {
   cn,
+  translate,
   usePlayerStore,
   type LibraryTrack,
   type TrendingPlaylist,
@@ -36,24 +37,6 @@ import { DevicesPopover } from "./DevicesPopover";
 type TabKey = "stream" | "music" | "profile";
 
 const TAB_KEYS: TabKey[] = ["stream", "music", "profile"];
-
-const NAV_ITEMS: LiquidNavItem[] = [
-  {
-    label: "Stream",
-    icon: <Radio className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-    fx: "wave",
-  },
-  {
-    label: "Music",
-    icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-    fx: "drop",
-  },
-  {
-    label: "Profile",
-    icon: <User className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-    fx: "glow",
-  },
-];
 
 function SagopyMark() {
   return (
@@ -203,6 +186,24 @@ export function SagopyShell() {
   );
 
   const showMiniPlayer = Boolean(currentItem);
+  const uiLang = connect.profile?.uiLanguage ?? "en";
+  const navItems: LiquidNavItem[] = [
+    {
+      label: translate(uiLang, "nav_home"),
+      icon: <Radio className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      fx: "wave",
+    },
+    {
+      label: translate(uiLang, "nav_music"),
+      icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      fx: "drop",
+    },
+    {
+      label: translate(uiLang, "nav_profile"),
+      icon: <User className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      fx: "glow",
+    },
+  ];
 
   return (
     <div className="relative min-h-screen w-full">
@@ -223,11 +224,25 @@ export function SagopyShell() {
             <GlassButton
               size="sm"
               variant="subtle"
+              onClick={() => setDevicesOpen(true)}
+              aria-label={translate(uiLang, "player_devices")}
+            >
+              <Laptop className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {translate(uiLang, "player_devices")}
+              </span>
+            </GlassButton>
+
+            <GlassButton
+              size="sm"
+              variant="subtle"
               onClick={() => openLibrary("playlists")}
-              aria-label="Open library"
+              aria-label={translate(uiLang, "nav_library")}
             >
               <Library className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Library</span>
+              <span className="hidden sm:inline">
+                {translate(uiLang, "nav_library")}
+              </span>
             </GlassButton>
 
             {auth.isAuthenticated && auth.user ? (
@@ -235,7 +250,7 @@ export function SagopyShell() {
                 size="sm"
                 variant={activeTab === "profile" ? "accent" : "default"}
                 onClick={() => setActiveTab("profile")}
-                aria-label="Open profile"
+                aria-label={translate(uiLang, "nav_profile")}
               >
                 <User className="h-3.5 w-3.5" />
                 <span className="hidden max-w-[96px] truncate lg:inline">
@@ -244,7 +259,7 @@ export function SagopyShell() {
               </GlassButton>
             ) : (
               <GlassButton size="sm" variant="accent" onClick={openAuth}>
-                <span>Sign in</span>
+                <span>{translate(uiLang, "profile_sign_in")}</span>
               </GlassButton>
             )}
           </div>
@@ -260,7 +275,7 @@ export function SagopyShell() {
             const next = TAB_KEYS[index];
             if (next) setActiveTab(next);
           }}
-          items={NAV_ITEMS}
+          items={navItems}
         />
       </div>
 
@@ -289,6 +304,15 @@ export function SagopyShell() {
                 onToggleLike={(item) => void likes.toggleLike(item)}
                 playlists={playlists.playlists}
                 isGuestMode={playlists.isGuestMode}
+                preferredAudioLangs={connect.profile?.preferredAudioLangs}
+                onSyncAudioLanguages={(langs) => {
+                  if (auth.isAuthenticated) {
+                    void connect.updateProfile({
+                      preferredAudioLangs: langs,
+                      onboardingCompleted: true,
+                    });
+                  }
+                }}
                 onAddToPlaylist={(playlistId, item) =>
                   void playlists.addTrackToPlaylist(playlistId, item)
                 }

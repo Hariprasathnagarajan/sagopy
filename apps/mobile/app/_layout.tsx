@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLikes } from "@/hooks/useLikes";
 import { usePlaylist } from "@/hooks/usePlaylist";
 import { useHistory } from "@/hooks/useHistory";
+import { useConnect } from "@/hooks/useConnect";
 
 try {
   TrackPlayer.registerPlaybackService(() => playbackService);
@@ -91,6 +92,7 @@ export default function RootLayout() {
   const [authVisible, setAuthVisible] = useState(false);
 
   const auth = useAuth();
+  const connect = useConnect();
   const openAuthModal = useCallback(() => setAuthVisible(true), []);
   const likes = useLikes(openAuthModal);
   const playlists = usePlaylist(openAuthModal);
@@ -161,6 +163,7 @@ export default function RootLayout() {
       <MobileLibraryContext.Provider
         value={{
           auth,
+          connect,
           likes,
           playlists,
           history,
