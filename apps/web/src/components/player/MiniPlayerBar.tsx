@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import {
   Disc3,
   Heart,
+  Laptop,
   ListMusic,
   Loader2,
   Maximize2,
@@ -21,6 +22,8 @@ import {
 import {
   cn,
   formatDuration,
+  formatQualityLabel,
+  translate,
   type MediaItem,
   type PlaylistSummary,
 } from "@sagopy/shared";
@@ -30,6 +33,8 @@ import { customSlots } from "@/components/custom";
 import { usePlayer } from "@/hooks/usePlayer";
 
 export interface MiniPlayerBarProps {
+  uiLanguage?: string;
+  activeDeviceName?: string | null;
   isLiked?: (item: MediaItem) => boolean;
   onToggleLike?: (item: MediaItem) => void;
   playlists?: PlaylistSummary[];
@@ -38,9 +43,12 @@ export interface MiniPlayerBarProps {
   onRequireAuth?: () => void;
   onExpand?: () => void;
   onOpenQueue?: () => void;
+  onOpenDevices?: () => void;
 }
 
 export function MiniPlayerBar({
+  uiLanguage = "en",
+  activeDeviceName = null,
   isLiked,
   onToggleLike,
   playlists = [],
@@ -49,6 +57,7 @@ export function MiniPlayerBar({
   onRequireAuth,
   onExpand,
   onOpenQueue,
+  onOpenDevices,
 }: MiniPlayerBarProps) {
   const player = usePlayer();
   const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false);
@@ -59,7 +68,7 @@ export function MiniPlayerBar({
   if (customSlots.MiniPlayer) {
     const CustomMini = customSlots.MiniPlayer;
     return (
-      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-7xl px-3 md:bottom-4 md:z-40 md:px-4">
+      <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[1200px] px-3 md:bottom-3 md:z-40 md:px-4">
         <CustomMini
           item={item}
           isPlaying={player.isPlaying}
@@ -90,18 +99,38 @@ export function MiniPlayerBar({
   const volumePct = Math.min(100, Math.max(0, volumeLevel * 100));
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] z-30 px-2 md:bottom-0 md:z-40 md:px-0">
-      <div className="relative overflow-visible rounded-md bg-[#242424] px-2.5 py-2 shadow-[0_8px_24px_rgba(0,0,0,0.65)] md:h-[72px] md:rounded-none md:border-t md:border-white/5 md:bg-black md:px-4 md:py-0 md:shadow-none">
+    <div className="fixed inset-x-0 bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[1200px] px-3 md:bottom-3 md:z-40 md:px-4">
+      <GlassCard
+        variant="elevated"
+        glow
+        padded={false}
+        className="relative overflow-visible rounded-2xl border-white/18 bg-[#0b1017]/68 px-3 py-2 shadow-[0_18px_52px_rgba(0,0,0,0.58),inset_0_1px_0_rgba(255,255,255,0.2)] md:h-[68px] md:px-4 md:py-0"
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-6 top-0 h-px opacity-75"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in srgb, var(--ambient-color) 75%, white), transparent)",
+          }}
+        />
+
         <div className="flex h-full items-center gap-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] md:gap-4">
-          {/* LEFT: Album Art + Track Meta + Like/Add */}
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          {/* LEFT: Compact 42px Album Art + Track Meta + Like/Add */}
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <button
               type="button"
               onClick={onExpand}
-              aria-label="Expand now playing view"
-              className="flex min-w-0 flex-1 items-center gap-3 text-left transition hover:opacity-90"
+              aria-label="Expand now playing"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition hover:opacity-90"
             >
-              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-[#282828] md:h-14 md:w-14">
+              <div
+                className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/18 bg-white/8 md:h-[42px] md:w-[42px]"
+                style={{
+                  boxShadow:
+                    "0 8px 20px color-mix(in srgb, var(--ambient-color) 22%, rgba(0,0,0,0.45))",
+                }}
+              >
                 {item.coverUrl ? (
                   <img
                     src={item.coverUrl}
@@ -111,7 +140,7 @@ export function MiniPlayerBar({
                 ) : (
                   <Disc3
                     className={cn(
-                      "h-5 w-5 text-glass-secondary",
+                      "h-4 w-4 text-glass-secondary",
                       player.isPlaying && "animate-spin",
                     )}
                   />
@@ -119,26 +148,24 @@ export function MiniPlayerBar({
               </div>
 
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">
+                <p className="truncate text-[13px] font-semibold leading-tight text-white">
                   {item.title}
                 </p>
-                <p className="truncate text-xs text-glass-secondary">
-                  {item.artist}
-                  <span className="hidden sm:inline">
-                    {" "}
-                    · {item.source === "online" ? "Stream" : "Local"}
-                  </span>
+                <p className="mt-0.5 truncate text-[12px] text-glass-secondary">
+                  {activeDeviceName
+                    ? `${translate(uiLanguage, "connect_playing_on")} ${activeDeviceName}`
+                    : item.artist}
                 </p>
               </div>
             </button>
 
             {item.source === "online" && (
-              <div className="relative ml-0.5 flex shrink-0 items-center gap-1">
+              <div className="relative flex shrink-0 items-center gap-0.5">
                 {onToggleLike && (
                   <button
                     type="button"
                     onClick={() => onToggleLike(item)}
-                    aria-label={liked ? "Unlike track" : "Like track"}
+                    aria-label={liked ? "Unlike" : "Like"}
                     className={cn(
                       "rounded-full p-1.5 transition hover:bg-white/10",
                       liked ? "text-accent" : "text-glass-muted hover:text-white",
@@ -151,14 +178,14 @@ export function MiniPlayerBar({
                   <button
                     type="button"
                     onClick={() => setPlaylistMenuOpen((prev) => !prev)}
-                    aria-label="Add current track to playlist"
+                    aria-label={translate(uiLanguage, "library_add_to_playlist")}
                     className="hidden rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white sm:inline-flex"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
                 )}
                 {playlistMenuOpen && (
-                  <div className="absolute bottom-11 left-0 z-50 w-48 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
+                  <div className="absolute bottom-10 left-0 z-50 w-48 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
                     {(onCreatePlaylist || onRequireAuth) && (
                       <button
                         type="button"
@@ -169,7 +196,7 @@ export function MiniPlayerBar({
                         }}
                         className="w-full rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-accent hover:bg-white/10"
                       >
-                        + New playlist...
+                        + {translate(uiLanguage, "library_new_playlist")}
                       </button>
                     )}
                     {playlists.length > 0 && (
@@ -194,50 +221,54 @@ export function MiniPlayerBar({
             )}
           </div>
 
-          {/* CENTER: Spotify Transport Controls + Seek Slider */}
-          <div className="flex shrink-0 flex-col items-center gap-1.5 md:w-full">
-            <div className="flex items-center gap-1.5 md:gap-2.5">
+          {/* CENTER: Compact Transport Controls + Slim Scrubber */}
+          <div className="flex shrink-0 flex-col items-center justify-center gap-1 md:w-full">
+            <div className="flex items-center gap-1 md:gap-2">
               <button
                 type="button"
                 onClick={player.toggleShuffle}
-                aria-label="Toggle shuffle"
+                aria-label={translate(uiLanguage, "player_shuffle")}
                 className={cn(
-                  "hidden rounded-full p-1.5 transition hover:bg-white/10 md:inline-flex",
+                  "hidden rounded-full p-1 transition hover:bg-white/10 md:inline-flex",
                   player.isShuffled ? "text-accent" : "text-glass-muted hover:text-white",
                 )}
               >
-                <Shuffle className="h-4 w-4" />
+                <Shuffle className="h-3.5 w-3.5" />
               </button>
 
               <button
                 type="button"
                 onClick={() => void player.previous()}
-                aria-label="Previous track"
-                className="hidden rounded-full p-1.5 text-glass-secondary transition hover:bg-white/10 hover:text-white sm:inline-flex"
+                aria-label={translate(uiLanguage, "player_prev")}
+                className="hidden rounded-full p-1 text-glass-secondary transition hover:bg-white/10 hover:text-white sm:inline-flex"
               >
                 <SkipBack className="h-4 w-4 fill-current" />
               </button>
 
-              <button
-                type="button"
+              <GlassButton
+                size="icon-sm"
+                variant="accent"
                 onClick={() => void player.togglePlayPause()}
-                aria-label={player.isPlaying ? "Pause" : "Play"}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:scale-105"
+                aria-label={
+                  player.isPlaying
+                    ? translate(uiLanguage, "player_pause")
+                    : translate(uiLanguage, "player_play")
+                }
               >
                 {player.isBuffering ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : player.isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
+                  <Pause className="h-3.5 w-3.5 fill-current" />
                 ) : (
-                  <Play className="h-4 w-4 translate-x-[1px] fill-current" />
+                  <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
                 )}
-              </button>
+              </GlassButton>
 
               <button
                 type="button"
                 onClick={() => void player.next()}
-                aria-label="Next track"
-                className="rounded-full p-1.5 text-glass-secondary transition hover:bg-white/10 hover:text-white"
+                aria-label={translate(uiLanguage, "player_next")}
+                className="rounded-full p-1 text-glass-secondary transition hover:bg-white/10 hover:text-white"
               >
                 <SkipForward className="h-4 w-4 fill-current" />
               </button>
@@ -245,24 +276,24 @@ export function MiniPlayerBar({
               <button
                 type="button"
                 onClick={player.cycleRepeatMode}
-                aria-label="Cycle repeat mode"
+                aria-label={translate(uiLanguage, "player_repeat")}
                 className={cn(
-                  "hidden rounded-full p-1.5 transition hover:bg-white/10 md:inline-flex",
+                  "hidden rounded-full p-1 transition hover:bg-white/10 md:inline-flex",
                   player.repeatMode !== "off"
                     ? "text-accent"
                     : "text-glass-muted hover:text-white",
                 )}
               >
                 {player.repeatMode === "one" ? (
-                  <Repeat1 className="h-4 w-4" />
+                  <Repeat1 className="h-3.5 w-3.5" />
                 ) : (
-                  <Repeat className="h-4 w-4" />
+                  <Repeat className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>
 
             <div className="hidden w-full items-center gap-2 md:flex">
-              <span className="w-9 text-right text-[11px] tabular-nums text-glass-muted">
+              <span className="w-8 text-right text-[11px] tabular-nums text-glass-muted">
                 {formatDuration(player.positionSec)}
               </span>
               <input
@@ -276,28 +307,42 @@ export function MiniPlayerBar({
                 style={{ "--range-progress": `${progressPct}%` } as CSSProperties}
                 className="sagopy-range flex-1"
               />
-              <span className="w-9 text-[11px] tabular-nums text-glass-muted">
+              <span className="w-8 text-[11px] tabular-nums text-glass-muted">
                 {formatDuration(player.durationSec)}
               </span>
             </div>
           </div>
 
-          {/* RIGHT: Queue + Quality Badge + Volume + Expand */}
-          <div className="hidden items-center justify-end gap-2 md:flex">
+          {/* RIGHT: Queue + Devices + Quality + Volume + Expand */}
+          <div className="hidden items-center justify-end gap-1.5 md:flex">
             {onOpenQueue && (
               <button
                 type="button"
                 onClick={onOpenQueue}
-                aria-label="Open queue"
-                title="Queue"
+                aria-label={translate(uiLanguage, "player_up_next")}
+                title={translate(uiLanguage, "player_up_next")}
                 className="rounded-full p-1.5 text-glass-secondary transition hover:bg-white/10 hover:text-white"
               >
                 <ListMusic className="h-4 w-4" />
               </button>
             )}
+            {onOpenDevices && (
+              <button
+                type="button"
+                onClick={onOpenDevices}
+                aria-label={translate(uiLanguage, "player_devices")}
+                title={translate(uiLanguage, "player_devices")}
+                className={cn(
+                  "rounded-full p-1.5 transition hover:bg-white/10",
+                  activeDeviceName ? "text-accent" : "text-glass-secondary hover:text-white",
+                )}
+              >
+                <Laptop className="h-4 w-4" />
+              </button>
+            )}
             {item.source === "online" && (
-              <span className="rounded-full border border-white/12 bg-white/8 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-glass-secondary">
-                {player.audioQuality.replace("kbps", "k")}
+              <span className="hidden rounded-full border border-white/12 bg-white/6 px-2 py-0.5 text-[10px] font-medium text-glass-secondary lg:inline-block">
+                {formatQualityLabel(player.audioQuality, uiLanguage)}
               </span>
             )}
             <button
@@ -321,14 +366,13 @@ export function MiniPlayerBar({
               onChange={(e) => void player.setVolume(Number(e.target.value))}
               aria-label="Volume"
               style={{ "--range-progress": `${volumePct}%` } as CSSProperties}
-              className="sagopy-range sagopy-range-always-thumb w-20 lg:w-24"
+              className="sagopy-range sagopy-range-always-thumb w-20"
             />
             {onExpand && (
               <button
                 type="button"
                 onClick={onExpand}
-                aria-label="Full screen player"
-                title="Expand player"
+                aria-label="Expand player"
                 className="rounded-full p-1.5 text-glass-secondary transition hover:bg-white/10 hover:text-white"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
@@ -337,20 +381,24 @@ export function MiniPlayerBar({
           </div>
         </div>
 
-        {/* Mobile slim progress strip */}
-        <div className="pointer-events-none mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-white/20 md:hidden">
+        {/* Mobile slim ambient progress hairline */}
+        <div className="pointer-events-none mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-white/12 md:hidden">
           <div
-            className="h-full rounded-full bg-white transition-[width] duration-200"
-            style={{ width: `${progressPct}%` }}
+            className="h-full rounded-full transition-[width] duration-200"
+            style={{
+              width: `${progressPct}%`,
+              background:
+                "linear-gradient(90deg, var(--ambient-color), #f8fafc)",
+            }}
           />
         </div>
 
         {player.error && (
-          <p className="mt-1.5 text-center text-[11px] text-red-300">
-            {player.error}
+          <p className="mt-1 text-center text-[11px] text-red-300">
+            {translate(uiLanguage, "empty_playback_error")}
           </p>
         )}
-      </div>
+      </GlassCard>
     </div>
   );
 }

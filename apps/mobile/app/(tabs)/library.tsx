@@ -13,7 +13,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   formatDuration,
+  formatRelativeTime,
   trackToMediaItem,
+  translate,
   type LibraryTrack,
   type MediaItem,
   type Track,
@@ -34,7 +36,7 @@ const SECTIONS: Array<{ key: LibrarySection; label: string }> = [
 ];
 
 export default function LibraryScreen() {
-  const { auth, likes, playlists, history, localMedia, openAuthModal } =
+  const { auth, connect, likes, playlists, history, localMedia, openAuthModal } =
     useMobileLibrary();
   const player = usePlayer();
   const [section, setSection] = useState<LibrarySection>("local");
@@ -153,11 +155,13 @@ export default function LibraryScreen() {
     <SafeAreaView edges={["top"]} className="flex-1 px-4">
       <View className="mb-3 mt-2 flex-row items-center justify-between">
         <View>
-          <Text className="text-xl font-bold text-glass-primary">Library</Text>
-          <Text className="text-xs text-glass-muted">
+          <Text className="text-[20px] font-bold text-glass-primary">
+            {translate(connect.profile?.uiLanguage, "nav_library")}
+          </Text>
+          <Text className="text-[12px] text-glass-muted">
             {section === "local"
-              ? `${localMedia.audioItems.length} device songs`
-              : "Synced music collection"}
+              ? `${localMedia.audioItems.length} ${localMedia.audioItems.length === 1 ? "song" : "songs"} on device`
+              : "Your music"}
           </Text>
         </View>
         {section === "local" ? (
@@ -396,15 +400,23 @@ export default function LibraryScreen() {
 
           {section === "history" &&
             (history.history.length === 0 ? (
-              <GlassCard variant="subtle" className="items-center rounded-3xl py-10">
+              <GlassCard variant="subtle" className="items-center rounded-2xl py-10">
                 <Text className="text-xs text-glass-muted">
-                  Stream a song for 10+ seconds to save history.
+                  Songs you listen to will appear here.
                 </Text>
               </GlassCard>
             ) : (
-              history.history.map((entry) =>
-                renderRemoteTrack(entry.track, entry.id),
-              )
+              history.history.map((entry) => (
+                <View key={entry.id}>
+                  {renderRemoteTrack(
+                    entry.track,
+                    `${entry.id}-row`,
+                    <Text className="ml-1 text-[10px] text-glass-muted">
+                      {formatRelativeTime(entry.playedAt)}
+                    </Text>,
+                  )}
+                </View>
+              ))
             ))}
         </ScrollView>
       )}

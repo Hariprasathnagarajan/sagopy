@@ -15,19 +15,24 @@
 }
 
 :root {
-  --background: #000000;
-  --surface: #121212;
-  --surface-card: #181818;
-  --surface-hover: #282828;
-  --foreground: #ffffff;
-  --ambient-color: #1ed760;
-  --ambient-secondary: #1ed760;
-  --ambient-warm: #1ed760;
-  --glass-bg: #121212;
-  --glass-bg-subtle: #181818;
-  --glass-bg-elevated: #282828;
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-border-strong: rgba(255, 255, 255, 0.14);
+  --background: #090b0f;
+  --foreground: #f8fafc;
+  --ambient-color: #14b8a6;
+  --ambient-secondary: #0ea5e9;
+  --ambient-warm: #f59e0b;
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.04);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.12);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-strong: rgba(255, 255, 255, 0.22);
+  --sg-page-max: 1200px;
+  --sg-profile-max: 820px;
+  --sg-auth-max: 380px;
+  --sg-card-w: 156px;
+  --sg-row-h: 50px;
+  --sg-player-h: 68px;
+  --sg-input-h: 40px;
+  --sg-popover-w: 296px;
 }
 
 @layer base {
@@ -41,8 +46,8 @@
   }
 
   ::selection {
-    background: rgba(30, 215, 96, 0.3);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--ambient-color) 35%, transparent);
+    color: var(--foreground);
   }
 }
 
@@ -50,33 +55,51 @@
   .glass-surface {
     background: var(--glass-bg);
     border: 1px solid var(--glass-border);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow:
+      0 8px 32px rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
 
   .glass-surface-elevated {
     background: var(--glass-bg-elevated);
     border: 1px solid var(--glass-border-strong);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(40px) saturate(165%);
+    -webkit-backdrop-filter: blur(40px) saturate(165%);
+    box-shadow:
+      0 16px 48px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
 
   .ambient-mesh {
     background:
-      linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--ambient-color) 16%, #121212) 0%,
-        #000000 320px,
-        #000000 100%
-      );
-    transition: background 600ms ease;
+      radial-gradient(
+        60% 50% at 12% 8%,
+        color-mix(in srgb, var(--ambient-color) 28%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        52% 45% at 88% 16%,
+        color-mix(in srgb, var(--ambient-secondary) 18%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        60% 42% at 50% 96%,
+        color-mix(in srgb, var(--ambient-color) 16%, transparent),
+        transparent 70%
+      ),
+      #090b0f;
+    transition: background 900ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* Spotify-style crisp range slider */
+  /* Slim frosted range slider with dynamic ambient progress fill */
   .sagopy-range {
     -webkit-appearance: none;
     appearance: none;
     background: transparent;
     cursor: pointer;
-    height: 14px;
+    height: 16px;
   }
 
   .sagopy-range::-webkit-slider-runnable-track {
@@ -84,12 +107,12 @@
     border-radius: 9999px;
     background: linear-gradient(
       to right,
-      #1ed760 0%,
-      #1ed760 var(--range-progress, 0%),
-      #4d4d4d var(--range-progress, 0%),
-      #4d4d4d 100%
+      color-mix(in srgb, var(--ambient-color) 85%, #ffffff) 0%,
+      #f8fafc var(--range-progress, 0%),
+      rgba(255, 255, 255, 0.16) var(--range-progress, 0%),
+      rgba(255, 255, 255, 0.16) 100%
     );
-    transition: height 120ms ease;
+    transition: height 150ms ease;
   }
 
   .sagopy-range::-webkit-slider-thumb {

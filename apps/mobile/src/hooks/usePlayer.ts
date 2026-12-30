@@ -11,6 +11,7 @@ export function usePlayer() {
   const isBuffering = usePlayerStore((s) => s.isBuffering);
   const positionSec = usePlayerStore((s) => s.positionSec);
   const durationSec = usePlayerStore((s) => s.durationSec);
+  const volume = usePlayerStore((s) => s.volume);
   const isShuffled = usePlayerStore((s) => s.isShuffled);
   const repeatMode = usePlayerStore((s) => s.repeatMode);
   const audioQuality = usePlayerStore((s) => s.audioQuality);
@@ -24,6 +25,7 @@ export function usePlayer() {
   const playNext = usePlayerStore((s) => s.playNext);
   const playPrevious = usePlayerStore((s) => s.playPrevious);
   const seek = usePlayerStore((s) => s.seek);
+  const setVolume = usePlayerStore((s) => s.setVolume);
   const setPlaybackRate = usePlayerStore((s) => s.setPlaybackRate);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const cycleRepeatMode = usePlayerStore((s) => s.cycleRepeatMode);
@@ -41,6 +43,7 @@ export function usePlayer() {
     isBuffering,
     positionSec,
     durationSec,
+    volume,
     isShuffled,
     repeatMode,
     audioQuality,
@@ -54,6 +57,7 @@ export function usePlayer() {
     next: () => playNext(false),
     previous: playPrevious,
     seek,
+    setVolume,
     setPlaybackRate,
     toggleShuffle,
     cycleRepeatMode,

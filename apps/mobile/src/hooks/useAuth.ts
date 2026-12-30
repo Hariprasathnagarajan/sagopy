@@ -63,6 +63,18 @@ export function useAuth() {
     [setSession],
   );
 
+  const refreshMe = useCallback(async () => {
+    const activeToken = useAuthStore.getState().token;
+    if (!activeToken) return null;
+    try {
+      const me = await apiRequest<AuthUser>("/api/auth/me");
+      await setSession(me, activeToken);
+      return me;
+    } catch {
+      return null;
+    }
+  }, [setSession]);
+
   const logout = useCallback(async () => {
     setError(null);
     await clearSession();
@@ -78,6 +90,7 @@ export function useAuth() {
     clearError: () => setError(null),
     login,
     register,
+    refreshMe,
     logout,
   };
 }

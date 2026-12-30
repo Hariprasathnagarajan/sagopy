@@ -87,7 +87,7 @@ export function createWebAudioAdapter(): PlayerEngineAdapter {
         callbacks.onError?.(
           new Error(
             code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-              ? "Audio format or stream source is not supported by this browser."
+              ? "We couldn't play this song right now—try again."
               : "Audio playback encountered an error.",
           ),
         );

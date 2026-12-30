@@ -51,14 +51,14 @@ export function AuthModal({ visible, onClose, auth }: AuthModalProps) {
       }}
     >
       <View className="flex-1 items-center justify-center bg-black/75 px-5">
-        <GlassCard variant="elevated" className="w-full max-w-md gap-4 p-5">
+        <GlassCard variant="elevated" className="w-full max-w-[380px] gap-4 rounded-3xl p-5">
           <View className="flex-row items-start justify-between">
             <View className="flex-1">
-              <Text className="text-lg font-bold text-glass-primary">
+              <Text className="text-base font-bold text-glass-primary">
                 {mode === "login" ? "Sign in to Sagopy" : "Create account"}
               </Text>
               <Text className="mt-0.5 text-xs text-glass-secondary">
-                Sync likes, playlists, and history with PostgreSQL.
+                Keep your music everywhere you listen.
               </Text>
             </View>
             <Pressable
@@ -96,7 +96,7 @@ export function AuthModal({ visible, onClose, auth }: AuthModalProps) {
               }`}
             >
               <Text className="text-xs font-medium text-glass-primary">
-                Sign up
+                Create account
               </Text>
             </Pressable>
           </View>
@@ -108,7 +108,7 @@ export function AuthModal({ visible, onClose, auth }: AuthModalProps) {
                 onChangeText={setDisplayName}
                 placeholder="Display name"
                 placeholderTextColor="rgba(248,250,252,0.45)"
-                className="rounded-xl border border-white/12 bg-white/5 px-3.5 py-2.5 text-sm text-glass-primary"
+                className="h-[40px] rounded-xl border border-white/12 bg-white/5 px-3.5 text-sm text-glass-primary"
               />
             ) : null}
 
@@ -119,16 +119,16 @@ export function AuthModal({ visible, onClose, auth }: AuthModalProps) {
               autoCapitalize="none"
               keyboardType="email-address"
               placeholderTextColor="rgba(248,250,252,0.45)"
-              className="rounded-xl border border-white/12 bg-white/5 px-3.5 py-2.5 text-sm text-glass-primary"
+              className="h-[40px] rounded-xl border border-white/12 bg-white/5 px-3.5 text-sm text-glass-primary"
             />
 
             <TextInput
               value={password}
               onChangeText={setPassword}
-              placeholder={mode === "register" ? "Password (8+ chars)" : "Password"}
+              placeholder={mode === "register" ? "At least 8 characters" : "Password"}
               secureTextEntry
               placeholderTextColor="rgba(248,250,252,0.45)"
-              className="rounded-xl border border-white/12 bg-white/5 px-3.5 py-2.5 text-sm text-glass-primary"
+              className="h-[40px] rounded-xl border border-white/12 bg-white/5 px-3.5 text-sm text-glass-primary"
             />
           </View>
 
@@ -141,10 +141,10 @@ export function AuthModal({ visible, onClose, auth }: AuthModalProps) {
           <Pressable
             onPress={() => void handleSubmit()}
             disabled={auth.isSubmitting}
-            className="flex-row items-center justify-center gap-2 rounded-full bg-white py-3"
+            className="flex-row items-center justify-center gap-2 rounded-full bg-accent py-2.5"
           >
             {auth.isSubmitting ? <ActivityIndicator color="#090b0f" /> : null}
-            <Text className="text-sm font-semibold text-black">
+            <Text className="text-sm font-semibold text-canvas">
               {mode === "login" ? "Sign in" : "Create account"}
             </Text>
           </Pressable>

@@ -178,6 +178,29 @@ export function useConnect() {
     [applyRemotePlaybackState, refreshDevices],
   );
 
+  const renameDevice = useCallback(
+    async (deviceId: string, name: string) => {
+      if (!useAuthStore.getState().isAuthenticated) return;
+      await apiRequest(`/api/devices/${encodeURIComponent(deviceId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      });
+      await refreshDevices();
+    },
+    [refreshDevices],
+  );
+
+  const removeDevice = useCallback(
+    async (deviceId: string) => {
+      if (!useAuthStore.getState().isAuthenticated) return;
+      await apiRequest(`/api/devices/${encodeURIComponent(deviceId)}`, {
+        method: "DELETE",
+      });
+      await refreshDevices();
+    },
+    [refreshDevices],
+  );
+
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
       setDevices([]);
@@ -361,5 +384,7 @@ export function useConnect() {
     updateProfile,
     sendCommand,
     transferToDevice,
+    renameDevice,
+    removeDevice,
   };
 }

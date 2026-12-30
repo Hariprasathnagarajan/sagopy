@@ -47,19 +47,19 @@ export function LocalMusicView({ localMedia }: LocalMusicViewProps) {
         <GlassCard
           variant={isDragging ? "elevated" : "subtle"}
           className={cn(
-            "flex flex-col items-center justify-center gap-3 border-dashed py-8 text-center transition",
+            "flex flex-col items-center justify-center gap-2.5 rounded-2xl border-dashed py-6 text-center transition",
             isDragging && "border-accent/60 bg-white/12",
           )}
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/8">
-            <Upload className="h-5 w-5 text-glass-primary" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/8">
+            <Upload className="h-4 w-4 text-glass-primary" />
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-glass-primary">
-              Drop local audio files here
+          <div className="space-y-0.5">
+            <p className="text-[13px] font-medium text-glass-primary">
+              Add songs from your device
             </p>
-            <p className="text-xs text-glass-muted">
-              MP3, M4A, WAV, FLAC, AAC, OGG — plays instantaneously in-browser
+            <p className="text-[12px] text-glass-muted">
+              MP3, M4A, WAV, FLAC, AAC, or OGG — plays right here
             </p>
           </div>
           <GlassButton

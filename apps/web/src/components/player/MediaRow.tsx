@@ -61,7 +61,7 @@ export function MediaRow({
   return (
     <div
       className={cn(
-        "group relative flex items-center gap-3 rounded-2xl border px-3 py-2 transition duration-200",
+        "group relative flex min-h-[50px] items-center gap-3 rounded-xl border px-2.5 py-1.5 transition duration-200",
         isActive
           ? "border-white/20 bg-white/[0.11] shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.18)]"
           : "border-transparent bg-transparent hover:border-white/10 hover:bg-white/[0.06]",
@@ -72,7 +72,7 @@ export function MediaRow({
         type="button"
         onClick={() => onPlay(item)}
         aria-label={isActive && isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
-        className="hidden h-8 w-7 shrink-0 items-center justify-center sm:flex"
+        className="hidden h-7 w-6 shrink-0 items-center justify-center sm:flex"
       >
         {isActive && isPlaying ? (
           <>
@@ -88,7 +88,7 @@ export function MediaRow({
             {typeof index === "number" ? (
               <span
                 className={cn(
-                  "text-xs tabular-nums group-hover:hidden",
+                  "text-[12px] tabular-nums group-hover:hidden",
                   isActive ? "font-semibold text-accent" : "text-glass-muted",
                 )}
               >
@@ -108,7 +108,7 @@ export function MediaRow({
         onClick={() => onPlay(item)}
         className="flex min-w-0 flex-1 items-center gap-3 text-left"
       >
-        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-white/6">
+        <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/12 bg-white/6">
           {item.coverUrl ? (
             <img
               src={item.coverUrl}
@@ -116,7 +116,7 @@ export function MediaRow({
               className="h-full w-full object-cover"
             />
           ) : (
-            <Disc3 className="h-5 w-5 text-glass-secondary" />
+            <Disc3 className="h-4 w-4 text-glass-secondary" />
           )}
           <span
             className={cn(
@@ -125,9 +125,9 @@ export function MediaRow({
             )}
           >
             {isActive && isPlaying ? (
-              <Pause className="h-4 w-4 fill-white text-white" />
+              <Pause className="h-3.5 w-3.5 fill-white text-white" />
             ) : (
-              <Play className="h-4 w-4 translate-x-0.5 fill-white text-white" />
+              <Play className="h-3.5 w-3.5 translate-x-0.5 fill-white text-white" />
             )}
           </span>
         </div>
@@ -135,29 +135,24 @@ export function MediaRow({
         <div className="min-w-0 flex-1">
           <p
             className={cn(
-              "truncate text-sm font-medium",
+              "truncate text-[13px] font-medium leading-tight",
               isActive ? "text-accent" : "text-glass-primary",
             )}
           >
             {item.title}
           </p>
-          <p className="flex items-center gap-1.5 truncate text-xs text-glass-secondary">
+          <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] text-glass-secondary">
             <span className="truncate">
               {item.artist}
               {item.size ? ` · ${formatFileSize(item.size)}` : ""}
             </span>
-            {item.provider === "ytmusic" && (
-              <span className="shrink-0 rounded-full border border-rose-300/25 bg-rose-500/15 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-rose-200">
-                YT Music
-              </span>
-            )}
           </p>
         </div>
       </button>
 
-      {/* Album column (Spotify desktop layout) */}
-      <span className="hidden w-40 shrink-0 truncate text-xs text-glass-muted md:block lg:w-48">
-        {item.albumName || (item.source === "local" ? "Local Audio" : "Single")}
+      {/* Album column */}
+      <span className="hidden w-36 shrink-0 truncate text-[12px] text-glass-muted md:block lg:w-44">
+        {item.albumName || (item.source === "local" ? "On device" : "")}
       </span>
 
       {/* Actions */}

@@ -18,7 +18,14 @@ export function AmbientGlow({ children }: AmbientGlowProps) {
       <View
         pointerEvents="none"
         style={[
-          styles.topWash,
+          styles.topOrb,
+          { backgroundColor: ambientColor },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.bottomOrb,
           { backgroundColor: ambientColor },
         ]}
       />
@@ -30,14 +37,24 @@ export function AmbientGlow({ children }: AmbientGlowProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#121212",
+    backgroundColor: "#090b0f",
   },
-  topWash: {
+  topOrb: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 180,
-    opacity: 0.14,
+    top: -120,
+    left: -80,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
+    opacity: 0.16,
+  },
+  bottomOrb: {
+    position: "absolute",
+    bottom: -140,
+    right: -90,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    opacity: 0.12,
   },
 });

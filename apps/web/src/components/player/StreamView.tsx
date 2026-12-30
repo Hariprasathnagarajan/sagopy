@@ -19,12 +19,16 @@ import {
 } from "lucide-react";
 import {
   cn,
+  computeLivePositionMs,
   formatDuration,
   trackToMediaItem,
+  translate,
   type MediaItem,
+  type PlaybackStateDTO,
   type PlaylistSummary,
   type SearchProviderFilter,
   type TrendingPlaylist,
+  type UserDeviceDTO,
 } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/glass-button";
@@ -46,17 +50,32 @@ const LANGUAGE_LABEL_MAP = new Map(
 const VALID_MUSIC_LANGS = new Set<string>(LANGUAGE_OPTIONS.map((opt) => opt.value));
 
 const PROVIDERS: Array<{ value: SearchProviderFilter; label: string }> = [
-  { value: "all", label: "All Sources" },
-  { value: "jiosaavn", label: "JioSaavn" },
-  { value: "ytmusic", label: "YT Music" },
+  { value: "all", label: "All" },
+  { value: "jiosaavn", label: "Catalog A" },
+  { value: "ytmusic", label: "Catalog B" },
 ];
 
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return "Good morning";
+  if (hr < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 export interface StreamViewProps {
+  mode?: "home" | "search";
+  uiLanguage?: string;
+  greetingName?: string;
   isLiked: (item: MediaItem) => boolean;
   onToggleLike: (item: MediaItem) => void;
   playlists: PlaylistSummary[];
   isGuestMode?: boolean;
   preferredAudioLangs?: string[];
+  playbackState?: PlaybackStateDTO | null;
+  devices?: UserDeviceDTO[];
+  myDeviceId?: string | null;
+  clockOffsetMs?: number;
+  onOpenDevices?: () => void;
   onSyncAudioLanguages?: (langs: string[]) => void;
   onAddToPlaylist: (playlistId: string, item: MediaItem) => void;
   onCreatePlaylist: () => void;
@@ -66,11 +85,19 @@ export interface StreamViewProps {
 }
 
 export function StreamView({
+  mode = "home",
+  uiLanguage = "en",
+  greetingName,
   isLiked,
   onToggleLike,
   playlists,
   isGuestMode = false,
   preferredAudioLangs,
+  playbackState,
+  devices = [],
+  myDeviceId,
+  clockOffsetMs = 0,
+  onOpenDevices,
   onSyncAudioLanguages,
   onAddToPlaylist,
   onCreatePlaylist,
@@ -128,42 +155,90 @@ export function StreamView({
 
   const activeLoading = isSearching ? search.isLoading : trending.isLoading;
   const activeError = isSearching ? search.error : trending.error;
-  const heroItem = !isSearching && activeItems.length > 0 ? activeItems[0] : null;
   const quickPicks = !isSearching ? activeItems.slice(0, 6) : [];
-  const heroActive = Boolean(heroItem && player.currentItem?.id === heroItem.id);
-  const heroLiked = heroItem ? isLiked(heroItem) : false;
   const featuredPlaylists = trending.featuredPlaylists;
   const activeLanguageLabel = langPref.activeLanguage
     ? (LANGUAGE_LABEL_MAP.get(langPref.activeLanguage) ?? langPref.activeLanguage)
     : null;
 
+  const activeDevice =
+    devices.find((d) => d.id === playbackState?.activeDeviceId || d.isActive) ??
+    null;
+  const activeOtherDevice =
+    activeDevice && activeDevice.id !== myDeviceId ? activeDevice : null;
+
+  const continueSnap = playbackState?.trackSnapshot ?? null;
+  const continueItem =
+    player.currentItem ??
+    (continueSnap
+      ? {
+          id:
+            continueSnap.provider === "ytmusic"
+              ? `online:ytmusic:${continueSnap.id}`
+              : `online:${continueSnap.id}`,
+          title: continueSnap.title,
+          artist: continueSnap.artist,
+          coverUrl: continueSnap.coverUrl,
+          duration: continueSnap.durationSec,
+        }
+      : null);
+  const continueDuration = Math.max(
+    1,
+    player.currentItem ? player.durationSec : (continueSnap?.durationSec ?? 1),
+  );
+  const continuePosSec = player.currentItem
+    ? player.positionSec
+    : playbackState
+      ? computeLivePositionMs(playbackState, clockOffsetMs) / 1000
+      : 0;
+  const continuePct = Math.min(100, Math.max(0, (continuePosSec / continueDuration) * 100));
+
   return (
-    <div className="space-y-6">
-      {/* Sleek Floating Glass Search Bar */}
-      <div className="space-y-2.5">
+    <div className="space-y-5">
+      {/* Subtle Top Greeting + Quiet Device Chip (Home only) */}
+      {mode === "home" && !isSearching && (
+        <div className="flex items-center justify-between gap-3 px-0.5">
+          <h1 className="text-[20px] font-semibold tracking-tight text-white sm:text-[22px]">
+            {greetingName ? `${getGreeting()}, ${greetingName}` : getGreeting()}
+          </h1>
+          {activeOtherDevice && onOpenDevices && (
+            <button
+              type="button"
+              onClick={onOpenDevices}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-glass-secondary backdrop-blur-md transition hover:border-white/25 hover:text-white"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34d399]" />
+              <span className="max-w-[120px] truncate">{activeOtherDevice.name}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Sleek 42px Frosted Search Bar */}
+      <div className="space-y-2">
         <GlassCard
           variant="subtle"
           padded={false}
-          className="rounded-full border-white/15 bg-white/[0.06] px-2 py-1"
+          className="h-[42px] rounded-full border-white/15 bg-white/[0.06] px-1.5"
         >
-          <div className="relative flex items-center">
-            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-glass-muted" />
+          <div className="relative flex h-full items-center">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-glass-muted" />
             <input
               id="sagopy-stream-search"
               type="text"
               value={search.query}
               onChange={(e) => search.setQuery(e.target.value)}
-              placeholder="Search songs, remixes, artists across JioSaavn & YT Music..."
-              className="w-full rounded-full bg-transparent py-2.5 pl-11 pr-10 text-sm text-glass-primary placeholder:text-glass-muted focus:outline-none"
+              placeholder="Search songs, artists, or albums"
+              className="h-full w-full rounded-full bg-transparent pl-9 pr-9 text-[13px] text-glass-primary placeholder:text-glass-muted focus:outline-none"
             />
             {search.query && (
               <button
                 type="button"
                 onClick={search.clear}
                 aria-label="Clear search"
-                className="absolute right-2 rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white"
+                className="absolute right-1.5 rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -188,9 +263,8 @@ export function StreamView({
               })}
             </div>
             {search.providerErrors && Object.keys(search.providerErrors).length > 0 && (
-              <span className="text-[11px] text-amber-200/80">
-                Showing available sources (
-                {Object.keys(search.providerErrors).join(", ")} busy)
+              <span className="text-[11px] text-glass-muted">
+                Showing available songs
               </span>
             )}
           </div>
@@ -199,8 +273,8 @@ export function StreamView({
 
       {/* User-Selected Language Chips + Customize Button */}
       {!isSearching && (
-        <div className="flex items-center justify-between gap-3">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1 pr-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5 pr-2">
             {langPref.selectedLanguages.map((langValue) => {
               const selected = langPref.activeLanguage === langValue;
               const label = LANGUAGE_LABEL_MAP.get(langValue) ?? langValue;
@@ -221,131 +295,108 @@ export function StreamView({
               variant="subtle"
               className="shrink-0"
               onClick={() => setLanguageModalOpen(true)}
-              aria-label="Choose languages"
+              aria-label={translate(uiLanguage, "profile_audio_languages")}
             >
-              <Globe className="h-3.5 w-3.5 text-accent" />
+              <Globe className="h-3 w-3 text-accent" />
               <span>
                 {langPref.selectedLanguages.length === 0
-                  ? "Choose Languages"
-                  : "Languages"}
+                  ? translate(uiLanguage, "profile_audio_languages")
+                  : translate(uiLanguage, "profile_ui_language")}
               </span>
             </GlassButton>
           </div>
           {langPref.activeLanguage && (
             <GlassButton
-              size="xs"
+              size="icon-sm"
               variant="subtle"
               className="shrink-0"
               onClick={() => void trending.refresh()}
-              aria-label="Refresh trending tracks"
+              aria-label="Refresh songs"
             >
               <RefreshCw
                 className={cn("h-3.5 w-3.5", trending.isLoading && "animate-spin")}
               />
-              <span className="hidden sm:inline">Refresh</span>
             </GlassButton>
           )}
         </div>
       )}
 
-      {/* Spotify-inspired Liquid Glass Featured Hero Banner */}
-      {heroItem && !activeLoading && !activeError && (
+      {/* Compact Continue Listening Feature Strip (72-76px desktop, 68-72px mobile) */}
+      {mode === "home" && !isSearching && continueItem && (
         <GlassCard
           variant="elevated"
           glow
           padded={false}
-          className="relative overflow-hidden rounded-3xl border-white/18 p-5 sm:p-7"
+          className="relative overflow-hidden rounded-2xl border-white/15 px-3 py-2.5 sm:px-3.5"
         >
-          {heroItem.coverUrl && (
-            <img
-              src={heroItem.coverUrl}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-3xl saturate-150"
-            />
-          )}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090b0f]/82 via-[#090b0f]/58 to-transparent"
-          />
-
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end">
-            <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl border border-white/25 bg-white/8 shadow-[0_18px_42px_rgba(0,0,0,0.55)] sm:h-40 sm:w-40">
-              {heroItem.coverUrl ? (
+          <div className="flex h-[52px] items-center gap-3 sm:h-[56px]">
+            <div className="h-[48px] w-[48px] shrink-0 overflow-hidden rounded-xl border border-white/15 bg-white/8 sm:h-[52px] sm:w-[52px]">
+              {continueItem.coverUrl ? (
                 <img
-                  src={heroItem.coverUrl}
-                  alt={heroItem.title}
+                  src={continueItem.coverUrl}
+                  alt={continueItem.title}
                   className="h-full w-full object-cover"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center">
-                  <Disc3 className="h-12 w-12 text-glass-secondary" />
+                  <Disc3 className="h-5 w-5 text-glass-secondary" />
                 </div>
               )}
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
-                <Sparkles className="h-3 w-3 text-accent" />
-                {activeLanguageLabel ? `Trending in ${activeLanguageLabel}` : "Trending"}
-              </div>
-
-              <h2 className="line-clamp-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-                {heroItem.title}
-              </h2>
-
-              <p className="truncate text-sm text-glass-secondary">
-                {heroItem.artist}
-                {heroItem.albumName ? ` · ${heroItem.albumName}` : ""} ·{" "}
-                {formatDuration(heroItem.duration)}
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="text-[11px] font-medium text-accent">
+                {translate(uiLanguage, "home_continue_listening")}
+                {activeLanguageLabel ? ` · ${activeLanguageLabel}` : ""}
               </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <GlassButton
-                  size="default"
-                  variant="accent"
-                  onClick={() => handlePlay(heroItem)}
-                >
-                  {heroActive && player.isPlaying ? (
-                    <>
-                      <Pause className="h-4 w-4 fill-current" />
-                      <span>Pause</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-4 w-4 translate-x-[1px] fill-current" />
-                      <span>Play Now</span>
-                    </>
-                  )}
-                </GlassButton>
-
-                <GlassButton
-                  size="icon"
-                  variant={heroLiked ? "default" : "subtle"}
-                  active={heroLiked}
-                  aria-label={heroLiked ? "Unlike featured track" : "Like featured track"}
-                  onClick={() => onToggleLike(heroItem)}
-                >
-                  <Heart
-                    className={cn(
-                      "h-4 w-4",
-                      heroLiked && "fill-current text-accent",
-                    )}
-                  />
-                </GlassButton>
+              <div className="flex items-baseline gap-2 truncate">
+                <p className="truncate text-[13px] font-semibold text-white sm:text-[14px]">
+                  {continueItem.title}
+                </p>
+                <span className="hidden truncate text-[12px] text-glass-secondary sm:inline">
+                  {continueItem.artist}
+                </span>
+              </div>
+              <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-white/12">
+                <div
+                  className="h-full rounded-full transition-[width] duration-300"
+                  style={{
+                    width: `${continuePct}%`,
+                    background: "var(--ambient-color)",
+                  }}
+                />
               </div>
             </div>
+
+            <GlassButton
+              size="icon-sm"
+              variant="accent"
+              aria-label={
+                player.isPlaying
+                  ? translate(uiLanguage, "player_pause")
+                  : translate(uiLanguage, "player_resume")
+              }
+              onClick={() => void player.togglePlayPause()}
+            >
+              {player.isPlaying ? (
+                <Pause className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
+              )}
+            </GlassButton>
           </div>
         </GlassCard>
       )}
 
-      {/* Spotify Quick-Pick Cards (2x3 Grid) */}
-      {!isSearching && !activeLoading && !activeError && quickPicks.length > 1 && (
-        <section className="space-y-3">
-          <h3 className="px-1 text-base font-semibold tracking-tight text-glass-primary">
-            Top Picks For You
-          </h3>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      {/* Compact Quick-Pick Grid */}
+      {!isSearching && mode === "home" && !activeLoading && !activeError && quickPicks.length > 1 && (
+        <section className="space-y-2.5">
+          <h2 className="px-0.5 text-[15px] font-semibold tracking-tight text-glass-primary">
+            {activeLanguageLabel
+              ? `Picked for ${activeLanguageLabel}`
+              : "Quick picks"}
+          </h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {quickPicks.map((item) => {
               const isActive = player.currentItem?.id === item.id;
               return (
@@ -361,13 +412,13 @@ export function StreamView({
                     }
                   }}
                   className={cn(
-                    "group flex h-16 cursor-pointer items-center gap-3 overflow-hidden rounded-2xl border pr-3 backdrop-blur-xl transition",
+                    "group flex h-14 cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border pr-2.5 backdrop-blur-xl transition",
                     isActive
                       ? "border-white/25 bg-white/14 shadow-glass"
                       : "border-white/10 bg-white/[0.06] hover:border-white/20 hover:bg-white/[0.11]",
                   )}
                 >
-                  <div className="h-16 w-16 shrink-0 overflow-hidden bg-white/8">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden bg-white/8">
                     {item.coverUrl ? (
                       <img
                         src={item.coverUrl}
@@ -376,20 +427,20 @@ export function StreamView({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
-                        <Disc3 className="h-5 w-5 text-glass-muted" />
+                        <Disc3 className="h-4 w-4 text-glass-muted" />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p
                       className={cn(
-                        "truncate text-sm font-semibold",
+                        "truncate text-[13px] font-medium leading-tight",
                         isActive ? "text-accent" : "text-glass-primary",
                       )}
                     >
                       {item.title}
                     </p>
-                    <p className="truncate text-xs text-glass-muted">
+                    <p className="mt-0.5 truncate text-[12px] text-glass-muted">
                       {item.artist}
                     </p>
                   </div>
@@ -407,9 +458,9 @@ export function StreamView({
                       onClick={() => handlePlay(item)}
                     >
                       {isActive && player.isPlaying ? (
-                        <Pause className="h-3.5 w-3.5 fill-current" />
+                        <Pause className="h-3 w-3 fill-current" />
                       ) : (
-                        <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
+                        <Play className="h-3 w-3 translate-x-[1px] fill-current" />
                       )}
                     </GlassButton>
                   </div>
@@ -420,31 +471,31 @@ export function StreamView({
         </section>
       )}
 
-      {/* Featured Playlists Carousel / Grid */}
-      {!isSearching && !activeLoading && !activeError && featuredPlaylists.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-base font-semibold tracking-tight text-glass-primary">
-              Featured Playlists
-            </h3>
-            <span className="text-xs text-glass-muted">
-              {featuredPlaylists.length} curated
+      {/* Compact Featured Playlists Shelf */}
+      {!isSearching && mode === "home" && !activeLoading && !activeError && featuredPlaylists.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-[15px] font-semibold tracking-tight text-glass-primary">
+              Featured playlists
+            </h2>
+            <span className="text-[12px] tabular-nums text-glass-muted">
+              {featuredPlaylists.length}
             </span>
           </div>
-          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-4">
-            {featuredPlaylists.slice(0, 8).map((pl) => (
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible md:grid-cols-4 lg:grid-cols-5">
+            {featuredPlaylists.slice(0, 10).map((pl) => (
               <button
                 key={`${pl.provider}-${pl.id}`}
                 type="button"
                 onClick={() => onOpenFeaturedPlaylist(pl)}
-                className="group w-40 shrink-0 text-left sm:w-auto"
+                className="group w-[138px] shrink-0 text-left sm:w-auto"
               >
                 <GlassCard
                   variant="interactive"
                   padded={false}
-                  className="h-full overflow-hidden rounded-2xl p-3"
+                  className="h-full overflow-hidden rounded-2xl p-2.5"
                 >
-                  <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-xl bg-white/8">
+                  <div className="relative mb-2 aspect-square w-full overflow-hidden rounded-xl bg-white/8">
                     {pl.imageUrl ? (
                       <img
                         src={pl.imageUrl}
@@ -453,17 +504,17 @@ export function StreamView({
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center">
-                        <ListMusic className="h-8 w-8 text-glass-muted" />
+                        <ListMusic className="h-7 w-7 text-glass-muted" />
                       </div>
                     )}
-                    <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100">
-                      <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
+                    <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100">
+                      <Play className="h-3 w-3 translate-x-[1px] fill-current" />
                     </span>
                   </div>
-                  <p className="truncate text-sm font-semibold text-glass-primary">
+                  <p className="truncate text-[13px] font-medium text-glass-primary">
                     {pl.title}
                   </p>
-                  <p className="truncate text-xs text-glass-muted">
+                  <p className="truncate text-[12px] text-glass-muted">
                     {pl.subtitle || (pl.language ? pl.language.toUpperCase() : "Playlist")}
                   </p>
                 </GlassCard>
@@ -473,47 +524,47 @@ export function StreamView({
         </section>
       )}
 
-      {/* Your Playlists Section (Guest localStorage + Cloud PostgreSQL) */}
-      {!isSearching && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2 px-1">
+      {/* Your Playlists Section */}
+      {!isSearching && mode === "home" && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-0.5">
             <div>
-              <h3 className="text-base font-semibold tracking-tight text-glass-primary">
-                Your Playlists
-              </h3>
-              <p className="text-[11px] text-glass-muted">
-                {isGuestMode
-                  ? "Stored locally in this browser — sign in anytime to sync"
-                  : "Synced with your Sagopy library"}
-              </p>
+              <h2 className="text-[15px] font-semibold tracking-tight text-glass-primary">
+                {translate(uiLanguage, "library_playlists")}
+              </h2>
+              {isGuestMode && (
+                <p className="text-[11px] text-glass-muted">
+                  Saved on this device
+                </p>
+              )}
             </div>
             <GlassButton size="xs" variant="accent" onClick={onCreatePlaylist}>
-              <Plus className="h-3.5 w-3.5" />
-              <span>Create Playlist</span>
+              <Plus className="h-3 w-3" />
+              <span>{translate(uiLanguage, "library_new_playlist")}</span>
             </GlassButton>
           </div>
 
           {playlists.length === 0 ? (
             <GlassCard
               variant="subtle"
-              className="flex flex-col items-center justify-between gap-3 rounded-2xl border-dashed border-white/15 px-5 py-6 text-center sm:flex-row sm:text-left"
+              className="flex flex-col items-center justify-between gap-3 rounded-2xl border-dashed border-white/15 px-4 py-4 text-center sm:flex-row sm:text-left"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/8 text-accent">
-                  <ListMusic className="h-5 w-5" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/8 text-accent">
+                  <ListMusic className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-glass-primary">
-                    Build your first playlist
+                  <p className="text-[13px] font-medium text-glass-primary">
+                    {translate(uiLanguage, "empty_no_playlists")}
                   </p>
-                  <p className="text-xs text-glass-muted">
-                    Save favorite songs from JioSaavn and YT Music with the + button.
+                  <p className="text-[12px] text-glass-muted">
+                    Tap + on any song to save it to a playlist.
                   </p>
                 </div>
               </div>
-              <GlassButton size="sm" variant="subtle" onClick={onCreatePlaylist}>
-                <Plus className="h-3.5 w-3.5" />
-                <span>New Playlist</span>
+              <GlassButton size="xs" variant="subtle" onClick={onCreatePlaylist}>
+                <Plus className="h-3 w-3" />
+                <span>{translate(uiLanguage, "library_new_playlist")}</span>
               </GlassButton>
             </GlassCard>
           ) : (
@@ -528,9 +579,9 @@ export function StreamView({
                   <GlassCard
                     variant="interactive"
                     padded={false}
-                    className="flex items-center gap-3 rounded-2xl p-2.5"
+                    className="flex items-center gap-2.5 rounded-xl p-2"
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-white/8 text-glass-secondary">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/12 bg-white/8 text-glass-secondary">
                       {pl.coverUrl ? (
                         <img
                           src={pl.coverUrl}
@@ -538,15 +589,15 @@ export function StreamView({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <ListMusic className="h-5 w-5" />
+                        <ListMusic className="h-4 w-4" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-glass-primary">
+                      <p className="truncate text-[13px] font-medium text-glass-primary">
                         {pl.name}
                       </p>
                       <p className="text-[11px] tabular-nums text-glass-muted">
-                        {pl.trackCount} {pl.trackCount === 1 ? "track" : "tracks"}
+                        {pl.trackCount} {pl.trackCount === 1 ? "song" : "songs"}
                       </p>
                     </div>
                   </GlassCard>
@@ -610,22 +661,40 @@ export function StreamView({
           {activeLoading && (
             <GlassCard
               variant="subtle"
-              className="flex items-center justify-center gap-2 rounded-3xl py-12 text-sm text-glass-secondary"
+              padded={false}
+              className="space-y-1.5 rounded-2xl p-2.5 sm:p-3"
             >
-              <Loader2 className="h-4 w-4 animate-spin text-accent" />
-              Searching Sagopy dual music engine...
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex h-[50px] animate-pulse items-center gap-3 rounded-xl px-2.5"
+                >
+                  <div className="h-10 w-10 shrink-0 rounded-lg bg-white/[0.08]" />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="h-3 w-2/5 rounded-full bg-white/[0.10]" />
+                    <div className="h-2.5 w-1/4 rounded-full bg-white/[0.06]" />
+                  </div>
+                  <div className="h-2.5 w-8 rounded-full bg-white/[0.06]" />
+                </div>
+              ))}
             </GlassCard>
           )}
 
           {!activeLoading && activeError && (
             <GlassCard
               variant="subtle"
-              className="space-y-2 rounded-3xl border-red-400/20 py-8 text-center"
+              className="space-y-2 rounded-2xl border-red-400/20 py-8 text-center"
             >
-              <p className="text-sm font-medium text-red-200">
-                Could not reach Sagopy API proxy
+              <p className="text-[13px] font-medium text-red-200">
+                {translate(uiLanguage, "empty_playback_error")}
               </p>
-              <p className="text-xs text-glass-muted">{activeError}</p>
+              <GlassButton
+                size="xs"
+                variant="subtle"
+                onClick={() => void trending.refresh()}
+              >
+                Try again
+              </GlassButton>
             </GlassCard>
           )}
 
@@ -671,7 +740,7 @@ export function StreamView({
                         {pl.title}
                       </p>
                       <p className="truncate text-xs text-glass-muted">
-                        {pl.provider === "ytmusic" ? "YT Music" : "JioSaavn"}
+                        {pl.language ? pl.language.toUpperCase() : "Playlist"}
                       </p>
                     </GlassCard>
                   </button>
@@ -772,9 +841,9 @@ export function StreamView({
           {!activeLoading && !activeError && (!isSearching || searchTab === "songs") && activeItems.length === 0 && (
             <GlassCard
               variant="subtle"
-              className="rounded-3xl py-12 text-center text-sm text-glass-muted"
+              className="rounded-2xl py-10 text-center text-[13px] text-glass-muted"
             >
-              No tracks matched your query.
+              {translate(uiLanguage, "empty_no_search_results")}
             </GlassCard>
           )}
 

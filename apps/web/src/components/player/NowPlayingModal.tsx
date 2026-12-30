@@ -21,6 +21,8 @@ import {
 import {
   cn,
   formatDuration,
+  formatQualityLabel,
+  translate,
   type MediaItem,
   type PlaylistSummary,
 } from "@sagopy/shared";
@@ -30,6 +32,9 @@ import { usePlayer } from "@/hooks/usePlayer";
 
 export interface NowPlayingModalProps {
   open: boolean;
+  uiLanguage?: string;
+  activeDeviceName?: string | null;
+  onOpenDevices?: () => void;
   onClose: () => void;
   onOpenQueue: () => void;
   isLiked?: (item: MediaItem) => boolean;
@@ -42,6 +47,9 @@ export interface NowPlayingModalProps {
 
 export function NowPlayingModal({
   open,
+  uiLanguage = "en",
+  activeDeviceName = null,
+  onOpenDevices,
   onClose,
   onOpenQueue,
   isLiked,
@@ -112,21 +120,27 @@ export function NowPlayingModal({
             <ChevronDown className="h-4 w-4" />
           </GlassButton>
 
-          <div className="text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-glass-muted">
-              Now Playing
+          <button
+            type="button"
+            onClick={onOpenDevices}
+            className="text-center transition hover:opacity-90"
+          >
+            <p className="text-[11px] font-medium text-glass-muted">
+              {activeDeviceName
+                ? `${translate(uiLanguage, "connect_playing_on")} ${activeDeviceName}`
+                : translate(uiLanguage, "connect_this_device")}
             </p>
-            <p className="text-xs font-medium text-glass-secondary">
+            <p className="text-[12px] font-medium text-glass-secondary">
               {item.source === "online"
-                ? `Sagopy Stream · ${player.audioQuality}`
-                : "Local Audio"}
+                ? formatQualityLabel(player.audioQuality, uiLanguage)
+                : "On device"}
             </p>
-          </div>
+          </button>
 
           <GlassButton
             size="icon-sm"
             variant="subtle"
-            aria-label="Open queue"
+            aria-label={translate(uiLanguage, "player_up_next")}
             onClick={() => {
               onClose();
               onOpenQueue();

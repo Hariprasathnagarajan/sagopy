@@ -70,8 +70,8 @@ export function CreatePlaylistModal({
                 </h2>
                 <p className="text-[11px] text-glass-muted">
                   {isGuestMode
-                    ? "Saved locally on this device"
-                    : "Synced to your Sagopy account"}
+                    ? "Saved on this device"
+                    : "Saved to your account"}
                 </p>
               </div>
             </div>

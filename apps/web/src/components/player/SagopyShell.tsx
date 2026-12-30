@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Laptop, Library, Music2, Radio, User } from "lucide-react";
+import { Home, Laptop, Library, Search, User } from "lucide-react";
 import {
   cn,
   translate,
@@ -9,7 +9,10 @@ import {
   type LibraryTrack,
   type TrendingPlaylist,
 } from "@sagopy/shared";
-import { LiquidNavbar, type LiquidNavItem } from "@/components/ui/liquid-glass-navbar";
+import {
+  LiquidNavbar,
+  type LiquidNavItem,
+} from "@/components/ui/liquid-glass-navbar";
 import { GlassButton } from "@/components/ui/glass-button";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { createWebAudioAdapter } from "@/lib/audio-adapter";
@@ -23,7 +26,7 @@ import { usePlaylist } from "@/hooks/usePlaylist";
 import { useHistory } from "@/hooks/useHistory";
 import { useConnect } from "@/hooks/useConnect";
 import { StreamView } from "./StreamView";
-import { LocalMusicView } from "./LocalMusicView";
+import { LibraryView, type WebLibraryTab } from "./LibraryView";
 import { ProfileView } from "./ProfileView";
 import { LibrarySidebar } from "./LibrarySidebar";
 import { MiniPlayerBar } from "./MiniPlayerBar";
@@ -34,20 +37,20 @@ import { CreatePlaylistModal } from "./CreatePlaylistModal";
 import { RemotePlaylistModal } from "./RemotePlaylistModal";
 import { DevicesPopover } from "./DevicesPopover";
 
-type TabKey = "stream" | "music" | "profile";
+type TabKey = "home" | "search" | "library" | "profile";
 
-const TAB_KEYS: TabKey[] = ["stream", "music", "profile"];
+const TAB_KEYS: TabKey[] = ["home", "search", "library", "profile"];
 
 function SagopyMark() {
   return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1ed760] text-black">
+    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-glass-primary shadow-glass backdrop-blur-xl">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 128 128"
         fill="none"
-        className="h-[18px] w-[18px]"
-        width="18"
-        height="18"
+        className="h-[16px] w-[16px]"
+        width="16"
+        height="16"
         aria-hidden="true"
       >
         <path
@@ -65,7 +68,8 @@ function SagopyMark() {
 }
 
 export function SagopyShell() {
-  const [activeTab, setActiveTab] = useState<TabKey>("stream");
+  const [activeTab, setActiveTab] = useState<TabKey>("home");
+  const [libraryTab, setLibraryTab] = useState<WebLibraryTab>("playlists");
   const [authOpen, setAuthOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [librarySection, setLibrarySection] = useState<LibrarySection>("likes");
@@ -80,7 +84,11 @@ export function SagopyShell() {
   const auth = useAuth();
   const connect = useConnect();
   const openAuth = () => setAuthOpen(true);
-  const openLibrary = (section: LibrarySection = "likes") => {
+  const openLibrarySection = (section: WebLibraryTab = "playlists") => {
+    setLibraryTab(section);
+    setActiveTab("library");
+  };
+  const openLibraryDrawer = (section: LibrarySection = "likes") => {
     setLibrarySection(section);
     setLibraryOpen(true);
   };
@@ -104,7 +112,7 @@ export function SagopyShell() {
   } = usePlayer();
   const localMedia = useLocalMedia();
 
-  // Mount HTML5 audio adapter & dynamic stream resolver for fresh CDN URLs.
+  // Mount audio engine & dynamic stream URL resolver.
   useEffect(() => {
     setStreamResolver(resolveOnlineStream);
     registerAdapter(createWebAudioAdapter());
@@ -124,7 +132,37 @@ export function SagopyShell() {
     }
   }, [currentItem, isHydrated, preloadCurrentItem]);
 
-  // Auto-log online track plays once playback crosses 10 seconds (deduped per track session).
+  // Auto-focus search input when selecting Search tab.
+  useEffect(() => {
+    if (activeTab !== "search") return;
+    const timer = setTimeout(() => {
+      document.getElementById("sagopy-stream-search")?.focus();
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [activeTab]);
+
+  // Global "/" shortcut focuses Search cleanly.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        setActiveTab("search");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Auto-log online track plays once playback crosses 10 seconds.
   const loggedItemRef = useRef<string | null>(null);
   useEffect(() => {
     if (!currentItem || currentItem.source !== "online") return;
@@ -160,7 +198,7 @@ export function SagopyShell() {
           });
         }
       } catch {
-        // Keep UI responsive on transient network lookup errors.
+        // Keep UI calm on transient lookup errors.
       } finally {
         setLoadingTrackId((prev) => (prev === track.jiosaavnId ? null : prev));
       }
@@ -180,188 +218,150 @@ export function SagopyShell() {
   const handleOpenUserPlaylist = useCallback(
     (playlistId: string) => {
       void playlists.fetchPlaylistDetail(playlistId);
-      openLibrary("playlists");
+      setLibraryTab("playlists");
+      setActiveTab("library");
     },
     [playlists],
   );
 
   const showMiniPlayer = Boolean(currentItem);
   const uiLang = connect.profile?.uiLanguage ?? "en";
+
+  const activeDevice =
+    connect.devices.find(
+      (d) => d.id === connect.playbackState?.activeDeviceId || d.isActive,
+    ) ?? null;
+  const activeOtherDevice =
+    activeDevice && activeDevice.id !== connect.myDevice?.id
+      ? activeDevice
+      : null;
+
   const navItems: LiquidNavItem[] = [
     {
       label: translate(uiLang, "nav_home"),
-      icon: <Radio className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-      fx: "wave",
+      icon: <Home className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      fx: "glow",
     },
     {
-      label: translate(uiLang, "nav_music"),
-      icon: <Music2 className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      label: translate(uiLang, "nav_search"),
+      icon: <Search className="h-[18px] w-[18px]" strokeWidth={1.8} />,
+      fx: "spin",
+    },
+    {
+      label: translate(uiLang, "nav_library"),
+      icon: <Library className="h-[18px] w-[18px]" strokeWidth={1.8} />,
       fx: "drop",
     },
     {
       label: translate(uiLang, "nav_profile"),
       icon: <User className="h-[18px] w-[18px]" strokeWidth={1.8} />,
-      fx: "glow",
+      fx: "wave",
     },
   ];
 
   return (
-    <div className="relative min-h-screen w-full bg-black text-white">
-      <header className="fixed inset-x-0 top-0 z-40 h-14 bg-black/95 px-3 md:px-4">
-        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setActiveTab("stream")}
-              className="inline-flex items-center gap-2 rounded-full pr-2 transition hover:opacity-90"
-            >
-              <SagopyMark />
-              <span className="text-base font-bold tracking-tight text-white">
-                Sagopy
-              </span>
-            </button>
+    <div className="relative min-h-screen w-full">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-3 pt-3 md:px-5 md:pt-3.5">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab("home")}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#0b1017]/55 py-1 pl-1 pr-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.4)] backdrop-blur-xl transition hover:border-white/25 hover:bg-[#0b1017]/75"
+          >
+            <SagopyMark />
+            <span className="text-[13px] font-semibold tracking-tight text-white">
+              Sagopy
+            </span>
+          </button>
 
-            <nav
-              aria-label="Primary navigation"
-              className="hidden items-center gap-1 rounded-full bg-[#121212] p-1 md:flex"
-            >
-              {TAB_KEYS.map((key, idx) => {
-                const nav = navItems[idx];
-                const active = activeTab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setActiveTab(key)}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                      active
-                        ? "bg-white text-black"
-                        : "text-[#a7a7a7] hover:text-white",
-                    )}
-                  >
-                    {nav?.icon}
-                    <span>{nav?.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="pointer-events-auto flex items-center gap-2">
+            <GlassButton
+              size="sm"
+              variant="subtle"
               onClick={() => setDevicesOpen(true)}
               aria-label={translate(uiLang, "player_devices")}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1f1f1f] px-3 text-xs font-semibold text-[#e5e5e5] transition hover:bg-[#2a2a2a] hover:text-white"
             >
-              <Laptop className="h-3.5 w-3.5 text-[#1ed760]" />
+              <Laptop
+                className={cn(
+                  "h-3.5 w-3.5",
+                  activeOtherDevice && "text-accent",
+                )}
+              />
               <span className="hidden sm:inline">
-                {translate(uiLang, "player_devices")}
+                {activeOtherDevice
+                  ? activeOtherDevice.name
+                  : translate(uiLang, "player_devices")}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openLibrary("playlists")}
-              aria-label={translate(uiLang, "nav_library")}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#1f1f1f] px-3 text-xs font-semibold text-[#e5e5e5] transition hover:bg-[#2a2a2a] hover:text-white"
-            >
-              <Library className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {translate(uiLang, "nav_library")}
-              </span>
-            </button>
+            </GlassButton>
 
             {auth.isAuthenticated && auth.user ? (
-              <button
-                type="button"
+              <GlassButton
+                size="sm"
+                variant={activeTab === "profile" ? "accent" : "default"}
                 onClick={() => setActiveTab("profile")}
                 aria-label={translate(uiLang, "nav_profile")}
-                className={cn(
-                  "inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-bold transition",
-                  activeTab === "profile"
-                    ? "bg-[#1ed760] text-black"
-                    : "bg-[#282828] text-white hover:bg-[#333333]",
-                )}
               >
                 <User className="h-3.5 w-3.5" />
-                <span className="hidden max-w-[110px] truncate lg:inline">
+                <span className="hidden max-w-[96px] truncate lg:inline">
                   {auth.user.displayName}
                 </span>
-              </button>
+              </GlassButton>
             ) : (
-              <button
-                type="button"
-                onClick={openAuth}
-                className="inline-flex h-8 items-center rounded-full bg-white px-4 text-xs font-bold text-black transition hover:scale-[1.03]"
-              >
-                {translate(uiLang, "profile_sign_in")}
-              </button>
+              <GlassButton size="sm" variant="accent" onClick={openAuth}>
+                <span>{translate(uiLang, "profile_sign_in")}</span>
+              </GlassButton>
             )}
           </div>
         </div>
       </header>
 
-      {/* Spotify-style flat mobile bottom tab bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[58px] items-center justify-around border-t border-white/10 bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
-        {TAB_KEYS.map((key, idx) => {
-          const nav = navItems[idx];
-          const active = activeTab === key;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveTab(key)}
-              className={cn(
-                "flex flex-col items-center gap-1 px-4 py-1 text-[10px] font-semibold transition",
-                active ? "text-white" : "text-[#a7a7a7]",
-              )}
-            >
-              {nav?.icon}
-              <span>{nav?.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Preserved WebGL LiquidNavbar: bottom on mobile, top-center on tablet/desktop */}
+      <div className="pointer-events-auto fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-40 -translate-x-1/2 transition-all duration-300 md:bottom-auto md:top-3">
+        <LiquidNavbar
+          tone="dark"
+          active={Math.max(0, TAB_KEYS.indexOf(activeTab))}
+          onChange={(index) => {
+            const next = TAB_KEYS[index];
+            if (next) setActiveTab(next);
+          }}
+          items={navItems}
+        />
+      </div>
 
       <div
         className={cn(
-          "mx-auto w-full max-w-[1600px] px-2 pt-[60px] md:px-3",
-          showMiniPlayer ? "pb-36 md:pb-[88px]" : "pb-20 md:pb-6",
+          "mx-auto w-full max-w-[1200px] px-3 pt-16 sm:px-5 md:pt-20",
+          showMiniPlayer ? "pb-44 md:pb-28" : "pb-24 md:pb-12",
         )}
       >
-        <div className="grid grid-cols-1 gap-2 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[248px_minmax(0,1fr)]">
           <LibrarySidebar
+            uiLanguage={uiLang}
             isAuthenticated={auth.isAuthenticated}
             likes={likes}
             playlists={playlists}
             history={history}
             localAudioCount={localMedia.audioItems.length}
-            onOpenLibrary={openLibrary}
+            onOpenLibrary={openLibrarySection}
             onOpenAuth={openAuth}
-            onSelectTab={setActiveTab}
           />
 
-          <main
-            className="min-w-0 flex-1 rounded-lg p-3 sm:p-5"
-            style={{
-              background:
-                activeTab === "stream"
-                  ? "linear-gradient(180deg, color-mix(in srgb, var(--ambient-color) 18%, #121212) 0%, #121212 260px, #121212 100%)"
-                  : "#121212",
-            }}
-          >
-            {activeTab === "stream" && (
+          <main className="min-w-0 flex-1">
+            {(activeTab === "home" || activeTab === "search") && (
               <StreamView
+                mode={activeTab}
+                uiLanguage={uiLang}
+                greetingName={auth.isAuthenticated ? auth.user?.displayName : undefined}
                 isLiked={likes.isLiked}
                 onToggleLike={(item) => void likes.toggleLike(item)}
                 playlists={playlists.playlists}
                 isGuestMode={playlists.isGuestMode}
                 preferredAudioLangs={connect.profile?.preferredAudioLangs}
+                playbackState={connect.playbackState}
+                devices={connect.devices}
+                myDeviceId={connect.myDevice?.id}
+                clockOffsetMs={connect.clockOffsetMs}
+                onOpenDevices={() => setDevicesOpen(true)}
                 onSyncAudioLanguages={(langs) => {
                   if (auth.isAuthenticated) {
                     void connect.updateProfile({
@@ -379,7 +379,23 @@ export function SagopyShell() {
                 onRequireAuth={openAuth}
               />
             )}
-            {activeTab === "music" && <LocalMusicView localMedia={localMedia} />}
+            {activeTab === "library" && (
+              <LibraryView
+                uiLanguage={uiLang}
+                initialSection={libraryTab}
+                isAuthenticated={auth.isAuthenticated}
+                likes={likes}
+                playlists={playlists}
+                history={history}
+                localMedia={localMedia}
+                loadingTrackId={loadingTrackId}
+                onPlayTrack={(track, siblings) =>
+                  void handlePlayLibraryTrack(track, siblings)
+                }
+                onPlayAll={(tracks) => void handlePlayAllLibrary(tracks)}
+                onOpenAuth={openAuth}
+              />
+            )}
             {activeTab === "profile" && (
               <ProfileView
                 auth={auth}
@@ -393,9 +409,13 @@ export function SagopyShell() {
                   void handlePlayLibraryTrack(track, siblings)
                 }
                 onOpenAuth={openAuth}
-                onOpenLibrary={openLibrary}
+                onOpenLibrary={(section) => openLibrarySection(section)}
                 onOpenDevices={() => setDevicesOpen(true)}
-                onNavigateTab={setActiveTab}
+                onNavigateTab={(tab) => {
+                  if (tab === "music") openLibrarySection("local");
+                  else if (tab === "stream") setActiveTab("home");
+                  else setActiveTab("profile");
+                }}
               />
             )}
           </main>
@@ -403,6 +423,8 @@ export function SagopyShell() {
       </div>
 
       <MiniPlayerBar
+        uiLanguage={uiLang}
+        activeDeviceName={activeOtherDevice?.name ?? null}
         isLiked={likes.isLiked}
         onToggleLike={(item) => void likes.toggleLike(item)}
         playlists={playlists.playlists}
@@ -413,9 +435,16 @@ export function SagopyShell() {
         onRequireAuth={openAuth}
         onExpand={() => setNowPlayingOpen(true)}
         onOpenQueue={() => setQueueOpen(true)}
+        onOpenDevices={() => setDevicesOpen(true)}
       />
       <NowPlayingModal
         open={nowPlayingOpen}
+        uiLanguage={uiLang}
+        activeDeviceName={activeOtherDevice?.name ?? null}
+        onOpenDevices={() => {
+          setNowPlayingOpen(false);
+          setDevicesOpen(true);
+        }}
         onClose={() => setNowPlayingOpen(false)}
         onOpenQueue={() => setQueueOpen(true)}
         isLiked={likes.isLiked}
@@ -464,7 +493,7 @@ export function SagopyShell() {
       <DevicesPopover
         open={devicesOpen}
         onClose={() => setDevicesOpen(false)}
-        uiLanguage={connect.profile?.uiLanguage ?? "en"}
+        uiLanguage={uiLang}
         devices={connect.devices}
         myDeviceId={connect.myDevice?.id}
         activeDeviceId={connect.playbackState?.activeDeviceId}
@@ -476,16 +505,19 @@ export function SagopyShell() {
         onRemoveDevice={(deviceId) => void connect.removeDevice(deviceId)}
       />
       {connect.autoplayBlocked && (
-        <div className="fixed left-1/2 top-20 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-accent/40 bg-[#0b1017]/90 px-4 py-2 text-xs text-white shadow-glass-lg backdrop-blur-xl">
-          <span>Browser blocked autoplay — tap to resume synced playback.</span>
-          <GlassButton size="xs" variant="accent" onClick={() => void connect.unlockAutoplay()}>
-            Resume
-          </GlassButton>
+        <div className="fixed bottom-[calc(9.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/20 bg-[#0b1017]/90 px-3.5 py-1.5 text-[12px] text-white shadow-glass-lg backdrop-blur-xl md:bottom-[5.25rem]">
+          <button
+            type="button"
+            onClick={() => void connect.unlockAutoplay()}
+            className="font-medium text-white hover:text-accent"
+          >
+            {translate(uiLang, "devices_tap_to_play")}
+          </button>
           <button
             type="button"
             onClick={connect.dismissAutoplayBanner}
             className="text-glass-muted hover:text-white"
-            aria-label="Dismiss autoplay banner"
+            aria-label="Dismiss"
           >
             ✕
           </button>

@@ -35,13 +35,13 @@ export function MediaRowItem({
   }
 
   return (
-    <Pressable onPress={() => onPress(item)} className="mb-2.5">
+    <Pressable onPress={() => onPress(item)} className="mb-2">
       <GlassCard
         variant={isActive ? "elevated" : "default"}
         padded={false}
-        className="flex-row items-center gap-3 px-3 py-2.5"
+        className="min-h-[56px] flex-row items-center gap-3 rounded-2xl px-2.5 py-2"
       >
-        <View className="h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/10">
+        <View className="h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/10">
           {item.coverUrl ? (
             <Image
               source={{ uri: item.coverUrl }}
@@ -49,26 +49,28 @@ export function MediaRowItem({
               resizeMode="cover"
             />
           ) : (
-            <Text className="text-lg text-glass-secondary">♪</Text>
+            <Text className="text-base text-glass-secondary">♪</Text>
           )}
         </View>
 
         <View className="flex-1">
           <Text
             numberOfLines={1}
-            className="text-sm font-semibold text-glass-primary"
+            className={`text-[13px] font-semibold ${
+              isActive ? "text-accent" : "text-glass-primary"
+            }`}
           >
             {item.title}
           </Text>
           <Text
             numberOfLines={1}
-            className="mt-0.5 text-xs text-glass-secondary"
+            className="mt-0.5 text-[12px] text-glass-secondary"
           >
-            {item.artist} · {item.source === "online" ? "Stream" : "Local"}
+            {item.artist}
           </Text>
         </View>
 
-        <View className="flex-row items-center gap-1">
+        <View className="flex-row items-center gap-0.5">
           {item.source === "online" && onToggleLike ? (
             <Pressable
               onPress={() => onToggleLike(item)}
@@ -93,7 +95,10 @@ export function MediaRowItem({
               <Text className="text-lg text-glass-muted">+</Text>
             </Pressable>
           ) : null}
-          <Text className="w-9 text-right text-xs text-glass-muted">
+          <Text
+            className="w-10 text-right text-[11px] text-glass-muted"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
             {isActive ? (isPlaying ? "❚❚" : "▶") : formatDuration(item.duration)}
           </Text>
         </View>

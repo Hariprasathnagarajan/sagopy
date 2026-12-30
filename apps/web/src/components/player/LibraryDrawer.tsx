@@ -17,14 +17,19 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { cn, formatDuration, type LibraryTrack } from "@sagopy/shared";
+import {
+  cn,
+  formatDuration,
+  formatRelativeTime,
+  type LibraryTrack,
+} from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/glass-button";
 import type { useLikes } from "@/hooks/useLikes";
 import type { useHistory } from "@/hooks/useHistory";
 import type { usePlaylist } from "@/hooks/usePlaylist";
 
-export type LibrarySection = "likes" | "playlists" | "history";
+export type LibrarySection = "likes" | "playlists" | "history" | "local";
 
 export interface LibraryDrawerProps {
   open: boolean;
@@ -456,7 +461,7 @@ export function LibraryDrawer({
                   (!isAuthenticated ? (
                     <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
                       <p className="max-w-xs text-sm text-glass-secondary">
-                        Sign in to track your Listening History across sessions.
+                        Sign in to see songs you recently played.
                       </p>
                       <GlassButton
                         size="sm"
@@ -473,20 +478,24 @@ export function LibraryDrawer({
                     <>
                       {historyTracks.length === 0 ? (
                         <p className="py-12 text-center text-xs text-glass-muted">
-                          Stream any song for 10+ seconds to record listening history.
+                          Songs you listen to will appear here.
                         </p>
                       ) : (
                         history.history.map((entry) => (
-                          <LibraryTrackRow
-                            key={entry.id}
-                            track={entry.track}
-                            loading={loadingTrackId === entry.track.jiosaavnId}
-                            onPlay={
-                              onPlayTrack
-                                ? () => onPlayTrack(entry.track, historyTracks)
-                                : undefined
-                            }
-                          />
+                          <div key={entry.id} className="space-y-0.5">
+                            <LibraryTrackRow
+                              track={entry.track}
+                              loading={loadingTrackId === entry.track.jiosaavnId}
+                              onPlay={
+                                onPlayTrack
+                                  ? () => onPlayTrack(entry.track, historyTracks)
+                                  : undefined
+                              }
+                            />
+                            <p className="px-3 text-right text-[10px] text-glass-muted">
+                              {formatRelativeTime(entry.playedAt)}
+                            </p>
+                          </div>
                         ))
                       )}
                     </>

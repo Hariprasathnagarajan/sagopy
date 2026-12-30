@@ -52,6 +52,26 @@ export const glassRadii = {
 } as const;
 
 /**
+ * Balanced compact layout & sizing tokens shared by Web and Mobile.
+ */
+export const glassLayout = {
+  pageMaxWidth: 1200,
+  profileMaxWidth: 820,
+  authMaxWidth: 380,
+  cardWidthDesktop: 156,
+  cardWidthMobile: 140,
+  continueHeightDesktop: 76,
+  continueHeightMobile: 70,
+  rowHeightDesktop: 50,
+  rowHeightMobile: 56,
+  rowThumb: 40,
+  playerBarDesktop: 68,
+  miniPlayerMobile: 54,
+  devicesPopoverWidth: 296,
+  inputHeight: 40,
+} as const;
+
+/**
  * Reusable Tailwind / NativeWind utility class bundles so drop-in components
  * under `components/custom/` automatically match the frosted glass aesthetic.
  */
