@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   Clock,
   Disc3,
+  Globe,
   Heart,
   ListMusic,
   Loader2,
@@ -24,7 +25,6 @@ import {
   type PlaylistSummary,
   type SearchProviderFilter,
   type TrendingPlaylist,
-  type TrendingQuery,
 } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/glass-button";
@@ -32,16 +32,16 @@ import { customSlots } from "@/components/custom";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useSearch } from "@/hooks/useSearch";
 import { useTrending } from "@/hooks/useTrending";
+import {
+  LANGUAGE_OPTIONS,
+  useLanguagePreference,
+} from "@/hooks/useLanguagePreference";
+import { LanguagePickerModal } from "./LanguagePickerModal";
 import { MediaRow } from "./MediaRow";
 
-const LANGUAGES: Array<{ value: TrendingQuery["language"]; label: string }> = [
-  { value: "hindi", label: "Hindi" },
-  { value: "tamil", label: "Tamil" },
-  { value: "english", label: "English" },
-  { value: "punjabi", label: "Punjabi" },
-  { value: "telugu", label: "Telugu" },
-  { value: "malayalam", label: "Malayalam" },
-];
+const LANGUAGE_LABEL_MAP = new Map(
+  LANGUAGE_OPTIONS.map((opt) => [opt.value, opt.label]),
+);
 
 const PROVIDERS: Array<{ value: SearchProviderFilter; label: string }> = [
   { value: "all", label: "All Sources" },
@@ -74,8 +74,10 @@ export function StreamView({
 }: StreamViewProps) {
   const player = usePlayer();
   const [searchTab, setSearchTab] = useState<"songs" | "albums" | "artists" | "playlists">("songs");
+  const [languageModalOpen, setLanguageModalOpen] = useState(false);
+  const langPref = useLanguagePreference();
   const search = useSearch({ debounceMs: 320, limit: 24, type: "all" });
-  const trending = useTrending("hindi", 20);
+  const trending = useTrending(langPref.activeLanguage, 20);
 
   const isSearching = search.query.trim().length > 0;
 
@@ -99,6 +101,9 @@ export function StreamView({
   const heroActive = Boolean(heroItem && player.currentItem?.id === heroItem.id);
   const heroLiked = heroItem ? isLiked(heroItem) : false;
   const featuredPlaylists = trending.featuredPlaylists;
+  const activeLanguageLabel = langPref.activeLanguage
+    ? (LANGUAGE_LABEL_MAP.get(langPref.activeLanguage) ?? langPref.activeLanguage)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -160,37 +165,54 @@ export function StreamView({
         )}
       </div>
 
-      {/* Language Filter Chips */}
+      {/* User-Selected Language Chips + Customize Button */}
       {!isSearching && (
         <div className="flex items-center justify-between gap-3">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1 pr-2">
-            {LANGUAGES.map((lang) => {
-              const selected = trending.language === lang.value;
+            {langPref.selectedLanguages.map((langValue) => {
+              const selected = langPref.activeLanguage === langValue;
+              const label = LANGUAGE_LABEL_MAP.get(langValue) ?? langValue;
               return (
                 <GlassButton
-                  key={lang.value}
+                  key={langValue}
                   size="xs"
                   variant={selected ? "accent" : "subtle"}
                   active={selected}
-                  onClick={() => trending.setLanguage(lang.value)}
+                  onClick={() => langPref.setActiveLanguage(langValue)}
                 >
-                  {lang.label}
+                  {label}
                 </GlassButton>
               );
             })}
+            <GlassButton
+              size="xs"
+              variant="subtle"
+              className="shrink-0"
+              onClick={() => setLanguageModalOpen(true)}
+              aria-label="Choose languages"
+            >
+              <Globe className="h-3.5 w-3.5 text-accent" />
+              <span>
+                {langPref.selectedLanguages.length === 0
+                  ? "Choose Languages"
+                  : "Languages"}
+              </span>
+            </GlassButton>
           </div>
-          <GlassButton
-            size="xs"
-            variant="subtle"
-            className="shrink-0"
-            onClick={() => void trending.refresh()}
-            aria-label="Refresh trending tracks"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", trending.isLoading && "animate-spin")}
-            />
-            <span className="hidden sm:inline">Refresh</span>
-          </GlassButton>
+          {langPref.activeLanguage && (
+            <GlassButton
+              size="xs"
+              variant="subtle"
+              className="shrink-0"
+              onClick={() => void trending.refresh()}
+              aria-label="Refresh trending tracks"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", trending.isLoading && "animate-spin")}
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </GlassButton>
+          )}
         </div>
       )}
 
@@ -233,9 +255,7 @@ export function StreamView({
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/12 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/90 backdrop-blur-md">
                 <Sparkles className="h-3 w-3 text-accent" />
-                Trending in{" "}
-                {trending.language.charAt(0).toUpperCase() +
-                  trending.language.slice(1)}
+                {activeLanguageLabel ? `Trending in ${activeLanguageLabel}` : "Trending"}
               </div>
 
               <h2 className="line-clamp-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
@@ -762,6 +782,14 @@ export function StreamView({
           )}
         </section>
       )}
+
+      <LanguagePickerModal
+        open={langPref.needsSelection || languageModalOpen}
+        required={langPref.needsSelection}
+        initialSelected={langPref.selectedLanguages}
+        onSave={langPref.saveLanguages}
+        onClose={() => setLanguageModalOpen(false)}
+      />
     </div>
   );
 }

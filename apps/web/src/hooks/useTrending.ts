@@ -4,18 +4,28 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiResponse, TrendingFeed, TrendingQuery } from "@sagopy/shared";
 import { API_BASE_URL } from "@/lib/api-config";
 
+/**
+ * Fetches trending tracks and featured playlists for the user's chosen language.
+ * When `language` is `null` (before the user picks a language in the onboarding
+ * popup), no hardcoded default request is fired.
+ */
 export function useTrending(
-  initialLanguage: TrendingQuery["language"] = "hindi",
+  language: TrendingQuery["language"] | null,
   limit = 20,
 ) {
-  const [language, setLanguage] =
-    useState<TrendingQuery["language"]>(initialLanguage);
   const [feed, setFeed] = useState<TrendingFeed | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(
-    async (lang: TrendingQuery["language"] = language) => {
+    async (lang: TrendingQuery["language"] | null = language) => {
+      if (!lang) {
+        setFeed(null);
+        setError(null);
+        setIsLoading(false);
+        return;
+      }
+
       setIsLoading(true);
       setError(null);
       try {
@@ -54,7 +64,6 @@ export function useTrending(
 
   return {
     language,
-    setLanguage,
     feed,
     tracks: feed?.tracks ?? [],
     featuredPlaylists,
