@@ -185,91 +185,90 @@ export function LibraryDrawer({
             </GlassButton>
           </div>
 
-          {!isAuthenticated ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-              <p className="max-w-xs text-sm text-glass-secondary">
-                Sign in to access your Liked Songs, Playlists, and Listening History.
-              </p>
-              <GlassButton
-                size="sm"
-                variant="accent"
+          <div className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/5 p-1">
+            {([
+              { key: "likes", label: "Liked", icon: Heart },
+              { key: "playlists", label: "Playlists", icon: ListMusic },
+              { key: "history", label: "History", icon: Clock },
+            ] as const).map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
                 onClick={() => {
-                  onClose();
-                  onOpenAuth();
+                  setSection(key);
+                  setEditingPlaylistId(null);
+                  if (key !== "playlists") playlists.setActivePlaylist(null);
                 }}
-              >
-                Sign in
-              </GlassButton>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/5 p-1">
-                {([
-                  { key: "likes", label: "Liked", icon: Heart },
-                  { key: "playlists", label: "Playlists", icon: ListMusic },
-                  { key: "history", label: "History", icon: Clock },
-                ] as const).map(({ key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => {
-                      setSection(key);
-                      setEditingPlaylistId(null);
-                      if (key !== "playlists") playlists.setActivePlaylist(null);
-                    }}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium transition",
-                      section === key
-                        ? "bg-white/15 text-glass-primary"
-                        : "text-glass-secondary hover:text-glass-primary",
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto pr-0.5">
-                {section === "likes" && (
-                  <>
-                    {likedTracks.length > 0 && onPlayAll && (
-                      <div className="flex items-center justify-between px-1 pb-1">
-                        <span className="text-xs text-glass-muted">
-                          {likedTracks.length} saved tracks
-                        </span>
-                        <GlassButton
-                          size="xs"
-                          variant="accent"
-                          onClick={() => onPlayAll(likedTracks)}
-                        >
-                          <Play className="h-3 w-3 fill-current" />
-                          <span>Play All</span>
-                        </GlassButton>
-                      </div>
-                    )}
-                    {likedTracks.length === 0 ? (
-                      <p className="py-12 text-center text-xs text-glass-muted">
-                        Tap the heart on any stream track to save it here.
-                      </p>
-                    ) : (
-                      likedTracks.map((track) => (
-                        <LibraryTrackRow
-                          key={track.id}
-                          track={track}
-                          loading={loadingTrackId === track.jiosaavnId}
-                          onPlay={
-                            onPlayTrack
-                              ? () => onPlayTrack(track, likedTracks)
-                              : undefined
-                          }
-                        />
-                      ))
-                    )}
-                  </>
+                className={cn(
+                  "inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-medium transition",
+                  section === key
+                    ? "bg-white/15 text-glass-primary"
+                    : "text-glass-secondary hover:text-glass-primary",
                 )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
 
-                {section === "playlists" && !playlists.activePlaylist && (
+          <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+            {section === "likes" &&
+              (!isAuthenticated ? (
+                <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+                  <p className="max-w-xs text-sm text-glass-secondary">
+                    Sign in to sync your Liked Songs across devices.
+                  </p>
+                  <GlassButton
+                    size="sm"
+                    variant="accent"
+                    onClick={() => {
+                      onClose();
+                      onOpenAuth();
+                    }}
+                  >
+                    Sign in
+                  </GlassButton>
+                </div>
+              ) : (
+                <>
+                  {likedTracks.length > 0 && onPlayAll && (
+                    <div className="flex items-center justify-between px-1 pb-1">
+                      <span className="text-xs text-glass-muted">
+                        {likedTracks.length} saved tracks
+                      </span>
+                      <GlassButton
+                        size="xs"
+                        variant="accent"
+                        onClick={() => onPlayAll(likedTracks)}
+                      >
+                        <Play className="h-3 w-3 fill-current" />
+                        <span>Play All</span>
+                      </GlassButton>
+                    </div>
+                  )}
+                  {likedTracks.length === 0 ? (
+                    <p className="py-12 text-center text-xs text-glass-muted">
+                      Tap the heart on any stream track to save it here.
+                    </p>
+                  ) : (
+                    likedTracks.map((track) => (
+                      <LibraryTrackRow
+                        key={track.id}
+                        track={track}
+                        loading={loadingTrackId === track.jiosaavnId}
+                        onPlay={
+                          onPlayTrack
+                            ? () => onPlayTrack(track, likedTracks)
+                            : undefined
+                        }
+                      />
+                    ))
+                  )}
+                </>
+              ))}
+
+            {section === "playlists" && !playlists.activePlaylist && (
                   <div className="space-y-3">
                     <form
                       onSubmit={(e) => void handleCreate(e)}
@@ -453,31 +452,46 @@ export function LibraryDrawer({
                   );
                 })()}
 
-                {section === "history" && (
-                  <>
-                    {historyTracks.length === 0 ? (
-                      <p className="py-12 text-center text-xs text-glass-muted">
-                        Stream any song for 10+ seconds to record listening history.
+                {section === "history" &&
+                  (!isAuthenticated ? (
+                    <div className="flex flex-col items-center justify-center gap-4 py-12 text-center">
+                      <p className="max-w-xs text-sm text-glass-secondary">
+                        Sign in to track your Listening History across sessions.
                       </p>
-                    ) : (
-                      history.history.map((entry) => (
-                        <LibraryTrackRow
-                          key={entry.id}
-                          track={entry.track}
-                          loading={loadingTrackId === entry.track.jiosaavnId}
-                          onPlay={
-                            onPlayTrack
-                              ? () => onPlayTrack(entry.track, historyTracks)
-                              : undefined
-                          }
-                        />
-                      ))
-                    )}
-                  </>
-                )}
-              </div>
-            </>
-          )}
+                      <GlassButton
+                        size="sm"
+                        variant="accent"
+                        onClick={() => {
+                          onClose();
+                          onOpenAuth();
+                        }}
+                      >
+                        Sign in
+                      </GlassButton>
+                    </div>
+                  ) : (
+                    <>
+                      {historyTracks.length === 0 ? (
+                        <p className="py-12 text-center text-xs text-glass-muted">
+                          Stream any song for 10+ seconds to record listening history.
+                        </p>
+                      ) : (
+                        history.history.map((entry) => (
+                          <LibraryTrackRow
+                            key={entry.id}
+                            track={entry.track}
+                            loading={loadingTrackId === entry.track.jiosaavnId}
+                            onPlay={
+                              onPlayTrack
+                                ? () => onPlayTrack(entry.track, historyTracks)
+                                : undefined
+                            }
+                          />
+                        ))
+                      )}
+                    </>
+                  ))}
+          </div>
         </GlassCard>
       </div>
     </div>

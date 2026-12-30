@@ -94,16 +94,57 @@ export function createWebAudioAdapter(): PlayerEngineAdapter {
       });
     },
 
-    async load(_item: MediaItem, resolvedUri: string, autoplay: boolean) {
+    async load(
+      _item: MediaItem,
+      resolvedUri: string,
+      autoplay: boolean,
+      initialPositionSec?: number,
+    ) {
       if (!audio) {
         throw new Error("Audio element is not initialized");
       }
-      if (audio.src !== resolvedUri) {
-        audio.src = resolvedUri;
-        audio.load();
+      const el = audio;
+      const seekTarget =
+        typeof initialPositionSec === "number" &&
+        Number.isFinite(initialPositionSec) &&
+        initialPositionSec > 0
+          ? initialPositionSec
+          : 0;
+
+      const applySeek = () => {
+        if (seekTarget <= 0) return;
+        const max = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : seekTarget;
+        try {
+          el.currentTime = Math.min(seekTarget, Math.max(0, max - 0.25));
+        } catch {
+          // Ignore seek errors before browser finishes buffering.
+        }
+      };
+
+      if (el.src !== resolvedUri) {
+        el.src = resolvedUri;
+        if (seekTarget > 0) {
+          const onMeta = () => {
+            el.removeEventListener("loadedmetadata", onMeta);
+            applySeek();
+          };
+          el.addEventListener("loadedmetadata", onMeta);
+        }
+        el.load();
+      } else if (seekTarget > 0) {
+        if (el.readyState >= 1) {
+          applySeek();
+        } else {
+          const onMeta = () => {
+            el.removeEventListener("loadedmetadata", onMeta);
+            applySeek();
+          };
+          el.addEventListener("loadedmetadata", onMeta);
+        }
       }
+
       if (autoplay) {
-        await audio.play();
+        await el.play();
       }
     },
 

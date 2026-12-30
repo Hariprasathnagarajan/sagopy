@@ -41,12 +41,17 @@ export class CacheService {
     this.defaultTtlSec = options.defaultTtlSec;
     this.maxEntries = options.maxEntries;
 
-    if (options.redisUrl?.trim()) {
-      this.redis = new Redis(options.redisUrl.trim(), {
+    const redisUrl = options.redisUrl?.trim();
+    if (redisUrl) {
+      const isTls = redisUrl.startsWith("rediss://");
+      this.redis = new Redis(redisUrl, {
         lazyConnect: true,
         maxRetriesPerRequest: 1,
         enableOfflineQueue: false,
         connectTimeout: 2500,
+        retryStrategy: (times) =>
+          times <= 2 ? Math.min(times * 250, 1000) : null,
+        ...(isTls ? { tls: {} } : {}),
       });
 
       this.redis.on("ready", () => {

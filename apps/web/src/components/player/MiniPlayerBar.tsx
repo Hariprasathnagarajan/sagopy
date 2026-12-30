@@ -34,6 +34,7 @@ export interface MiniPlayerBarProps {
   onToggleLike?: (item: MediaItem) => void;
   playlists?: PlaylistSummary[];
   onAddToPlaylist?: (playlistId: string, item: MediaItem) => void;
+  onCreatePlaylist?: () => void;
   onRequireAuth?: () => void;
   onExpand?: () => void;
   onOpenQueue?: () => void;
@@ -44,6 +45,7 @@ export function MiniPlayerBar({
   onToggleLike,
   playlists = [],
   onAddToPlaylist,
+  onCreatePlaylist,
   onRequireAuth,
   onExpand,
   onOpenQueue,
@@ -169,13 +171,7 @@ export function MiniPlayerBar({
                 {onAddToPlaylist && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (playlists.length === 0) {
-                        onRequireAuth?.();
-                        return;
-                      }
-                      setPlaylistMenuOpen((prev) => !prev);
-                    }}
+                    onClick={() => setPlaylistMenuOpen((prev) => !prev)}
                     aria-label="Add current track to playlist"
                     className="hidden rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white sm:inline-flex"
                   >
@@ -183,7 +179,23 @@ export function MiniPlayerBar({
                   </button>
                 )}
                 {playlistMenuOpen && (
-                  <div className="absolute bottom-11 left-0 z-50 w-44 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
+                  <div className="absolute bottom-11 left-0 z-50 w-48 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
+                    {(onCreatePlaylist || onRequireAuth) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaylistMenuOpen(false);
+                          if (onCreatePlaylist) onCreatePlaylist();
+                          else onRequireAuth?.();
+                        }}
+                        className="w-full rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-accent hover:bg-white/10"
+                      >
+                        + New playlist...
+                      </button>
+                    )}
+                    {playlists.length > 0 && (
+                      <div className="my-1 h-px bg-white/10" />
+                    )}
                     {playlists.map((pl) => (
                       <button
                         key={pl.id}

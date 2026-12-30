@@ -19,8 +19,10 @@ function createPrismaClient(): PrismaClient {
       connectionString,
       connectionTimeoutMillis: 5_000,
       idleTimeoutMillis: 30_000,
-      max: 10,
+      max: process.env.VERCEL ? 3 : 10,
     });
+
+  globalForPrisma.sagopyPgPool = pool;
 
   const adapter = new PrismaPg(pool);
   const client = new PrismaClient({
@@ -28,10 +30,7 @@ function createPrismaClient(): PrismaClient {
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.sagopyPgPool = pool;
-    globalForPrisma.sagopyPrisma = client;
-  }
+  globalForPrisma.sagopyPrisma = client;
 
   return client;
 }

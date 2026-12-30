@@ -23,6 +23,7 @@ export function usePlayer() {
   const playbackRate = usePlayerStore((s) => s.playbackRate);
   const ambientColor = usePlayerStore((s) => s.ambientColor);
   const error = usePlayerStore((s) => s.error);
+  const isHydrated = usePlayerStore((s) => s.isHydrated);
 
   const playMedia = usePlayerStore((s) => s.playMedia);
   const playTrack = usePlayerStore((s) => s.playTrack);
@@ -45,6 +46,8 @@ export function usePlayer() {
   const clearError = usePlayerStore((s) => s.clearError);
   const registerAdapter = usePlayerStore((s) => s.registerAdapter);
   const unregisterAdapter = usePlayerStore((s) => s.unregisterAdapter);
+  const setStreamResolver = usePlayerStore((s) => s.setStreamResolver);
+  const preloadCurrentItem = usePlayerStore((s) => s.preloadCurrentItem);
 
   const progressRatio = durationSec > 0 ? Math.min(1, positionSec / durationSec) : 0;
 
@@ -67,6 +70,7 @@ export function usePlayer() {
     playbackRate,
     ambientColor,
     error,
+    isHydrated,
     playMedia: (item: MediaItem, nextQueue?: MediaItem[]) =>
       playMedia(item, nextQueue),
     play: (track: Track, nextQueue?: Track[]) => playTrack(track, nextQueue),
@@ -89,5 +93,7 @@ export function usePlayer() {
     clearError,
     registerAdapter,
     unregisterAdapter,
+    setStreamResolver,
+    preloadCurrentItem,
   };
 }

@@ -3,6 +3,12 @@ import { z } from "zod";
 export const AudioQualitySchema = z.enum(["96kbps", "160kbps", "320kbps"]);
 export type AudioQuality = z.infer<typeof AudioQualitySchema>;
 
+export const MusicProviderSchema = z.enum(["jiosaavn", "ytmusic"]);
+export type MusicProvider = z.infer<typeof MusicProviderSchema>;
+
+export const SearchProviderFilterSchema = z.enum(["all", "jiosaavn", "ytmusic"]);
+export type SearchProviderFilter = z.infer<typeof SearchProviderFilterSchema>;
+
 export const MediaSourceSchema = z.enum(["online", "local"]);
 export type MediaSource = z.infer<typeof MediaSourceSchema>;
 
@@ -49,6 +55,7 @@ export type AlbumSummary = z.infer<typeof AlbumSummarySchema>;
 
 export const TrackSchema = z.object({
   id: z.string().min(1),
+  provider: MusicProviderSchema.default("jiosaavn"),
   title: z.string().min(1),
   subtitle: z.string().default(""),
   artistName: z.string().min(1),
@@ -75,7 +82,7 @@ export type Track = z.infer<typeof TrackSchema>;
 
 /**
  * Unified Sagopy media contract shared across:
- * - Online JioSaavn streams (`source: "online", type: "audio"`)
+ * - Online streams (`source: "online", type: "audio"`, JioSaavn or YouTube Music)
  * - Local device/browser audio (`source: "local", type: "audio"`)
  */
 export const MediaItemSchema = z.object({
@@ -84,8 +91,9 @@ export const MediaItemSchema = z.object({
   artist: z.string().min(1),
   source: MediaSourceSchema,
   type: MediaTypeSchema,
+  provider: MusicProviderSchema.optional(),
   /** Accepts HTTPS stream URLs, blob: URLs (Web), file:// or content:// URIs (Mobile). */
-  uri: z.string().min(1),
+  uri: z.string(),
   coverUrl: z.string().nullable().default(null),
   /** Duration in seconds. */
   duration: z.number().nonnegative(),
@@ -98,18 +106,40 @@ export const MediaItemSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default("#14b8a6"),
   streamUrls: z.array(StreamUrlSchema).optional(),
-  /** Preserved when originated from JioSaavn Track for backward compatibility. */
+  /** Preserved when originated from an online Track for backward compatibility. */
   trackMeta: TrackSchema.optional(),
 });
 export type MediaItem = z.infer<typeof MediaItemSchema>;
+
+export const StreamResolutionSchema = z.object({
+  provider: MusicProviderSchema,
+  id: z.string().min(1),
+  uri: z.string().url(),
+  streamUrls: z.array(StreamUrlSchema).default([]),
+  mimeType: z.string().nullable().default(null),
+  expiresAt: z.string().nullable().default(null),
+});
+export type StreamResolution = z.infer<typeof StreamResolutionSchema>;
 
 export const SearchQuerySchema = z.object({
   q: z.string().trim().min(1, "Search query is required").max(120),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   type: z.enum(["songs", "all"]).default("songs"),
+  provider: SearchProviderFilterSchema.default("all"),
 });
 export type SearchQuery = z.infer<typeof SearchQuerySchema>;
+
+export const SearchPlaylistSchema = z.object({
+  id: z.string(),
+  provider: MusicProviderSchema.default("jiosaavn"),
+  title: z.string(),
+  description: z.string().nullable(),
+  imageUrl: z.string().url().nullable(),
+  language: z.string().nullable(),
+  url: z.string().url().nullable(),
+});
+export type SearchPlaylist = z.infer<typeof SearchPlaylistSchema>;
 
 export const SearchResultSchema = z.object({
   query: z.string(),
@@ -131,18 +161,9 @@ export const SearchResultSchema = z.object({
     )
     .default([]),
   artists: z.array(ArtistSummarySchema).default([]),
-  playlists: z
-    .array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        description: z.string().nullable(),
-        imageUrl: z.string().url().nullable(),
-        language: z.string().nullable(),
-        url: z.string().url().nullable(),
-      }),
-    )
-    .default([]),
+  playlists: z.array(SearchPlaylistSchema).default([]),
+  providersQueried: z.array(MusicProviderSchema).default([]),
+  providerErrors: z.record(MusicProviderSchema, z.string()).optional(),
 });
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 
@@ -167,6 +188,7 @@ export type TrendingQuery = z.infer<typeof TrendingQuerySchema>;
 
 export const TrendingPlaylistSchema = z.object({
   id: z.string(),
+  provider: MusicProviderSchema.default("jiosaavn"),
   title: z.string(),
   subtitle: z.string().default(""),
   imageUrl: z.string().url().nullable(),
@@ -175,10 +197,25 @@ export const TrendingPlaylistSchema = z.object({
 });
 export type TrendingPlaylist = z.infer<typeof TrendingPlaylistSchema>;
 
+export const RemotePlaylistDetailSchema = z.object({
+  id: z.string(),
+  provider: MusicProviderSchema.default("jiosaavn"),
+  title: z.string(),
+  subtitle: z.string().default(""),
+  description: z.string().nullable().default(null),
+  imageUrl: z.string().url().nullable().default(null),
+  url: z.string().url().nullable().default(null),
+  language: z.string().nullable().default(null),
+  trackCount: z.number().int().nonnegative(),
+  tracks: z.array(TrackSchema),
+});
+export type RemotePlaylistDetail = z.infer<typeof RemotePlaylistDetailSchema>;
+
 export const TrendingFeedSchema = z.object({
   language: z.string(),
   tracks: z.array(TrackSchema),
   featuredPlaylists: z.array(TrendingPlaylistSchema).default([]),
+  playlists: z.array(TrendingPlaylistSchema).default([]),
   updatedAt: z.string(),
 });
 export type TrendingFeed = z.infer<typeof TrendingFeedSchema>;

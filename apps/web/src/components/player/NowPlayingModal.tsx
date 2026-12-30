@@ -36,6 +36,7 @@ export interface NowPlayingModalProps {
   onToggleLike?: (item: MediaItem) => void;
   playlists?: PlaylistSummary[];
   onAddToPlaylist?: (playlistId: string, item: MediaItem) => void;
+  onCreatePlaylist?: () => void;
   onRequireAuth?: () => void;
 }
 
@@ -47,6 +48,7 @@ export function NowPlayingModal({
   onToggleLike,
   playlists = [],
   onAddToPlaylist,
+  onCreatePlaylist,
   onRequireAuth,
 }: NowPlayingModalProps) {
   const player = usePlayer();
@@ -204,13 +206,7 @@ export function NowPlayingModal({
                     size="icon-sm"
                     variant="subtle"
                     aria-label="Add to playlist"
-                    onClick={() => {
-                      if (playlists.length === 0) {
-                        onRequireAuth?.();
-                        return;
-                      }
-                      setPlaylistMenuOpen((prev) => !prev);
-                    }}
+                    onClick={() => setPlaylistMenuOpen((prev) => !prev)}
                   >
                     <Plus className="h-4 w-4" />
                   </GlassButton>
@@ -218,6 +214,22 @@ export function NowPlayingModal({
 
                 {playlistMenuOpen && (
                   <div className="absolute bottom-11 right-0 z-50 w-48 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
+                    {(onCreatePlaylist || onRequireAuth) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlaylistMenuOpen(false);
+                          if (onCreatePlaylist) onCreatePlaylist();
+                          else onRequireAuth?.();
+                        }}
+                        className="w-full rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-accent hover:bg-white/10"
+                      >
+                        + New playlist...
+                      </button>
+                    )}
+                    {playlists.length > 0 && (
+                      <div className="my-1 h-px bg-white/10" />
+                    )}
                     {playlists.map((pl) => (
                       <button
                         key={pl.id}

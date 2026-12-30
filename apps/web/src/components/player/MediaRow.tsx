@@ -22,6 +22,7 @@ export interface MediaRowProps {
   onAddToQueue?: (item: MediaItem) => void;
   onToggleLike?: (item: MediaItem) => void;
   onAddToPlaylist?: (playlistId: string, item: MediaItem) => void;
+  onCreatePlaylist?: () => void;
   onRequireAuth?: () => void;
   onRemove?: (id: string) => void;
 }
@@ -37,6 +38,7 @@ export function MediaRow({
   onAddToQueue,
   onToggleLike,
   onAddToPlaylist,
+  onCreatePlaylist,
   onRequireAuth,
   onRemove,
 }: MediaRowProps) {
@@ -139,9 +141,16 @@ export function MediaRow({
           >
             {item.title}
           </p>
-          <p className="truncate text-xs text-glass-secondary">
-            {item.artist}
-            {item.size ? ` · ${formatFileSize(item.size)}` : ""}
+          <p className="flex items-center gap-1.5 truncate text-xs text-glass-secondary">
+            <span className="truncate">
+              {item.artist}
+              {item.size ? ` · ${formatFileSize(item.size)}` : ""}
+            </span>
+            {item.provider === "ytmusic" && (
+              <span className="shrink-0 rounded-full border border-rose-300/25 bg-rose-500/15 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-rose-200">
+                YT Music
+              </span>
+            )}
           </p>
         </div>
       </button>
@@ -174,11 +183,7 @@ export function MediaRow({
           <button
             type="button"
             onClick={() => {
-              if (item.source === "online" && onAddToPlaylist) {
-                if (playlists.length === 0) {
-                  onRequireAuth?.();
-                  return;
-                }
+              if (item.source === "online" && (onAddToPlaylist || onCreatePlaylist)) {
                 setMenuOpen((prev) => !prev);
               } else {
                 onAddToQueue?.(item);
@@ -197,7 +202,7 @@ export function MediaRow({
         )}
 
         {menuOpen && (
-          <div className="absolute right-0 top-9 z-30 w-44 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
+          <div className="absolute right-0 top-9 z-30 w-48 rounded-2xl border border-white/15 bg-[#12161f]/95 p-1.5 shadow-glass-lg backdrop-blur-xl">
             {onAddToQueue && (
               <button
                 type="button"
@@ -209,6 +214,22 @@ export function MediaRow({
               >
                 Add to Queue
               </button>
+            )}
+            {(onCreatePlaylist || onRequireAuth) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (onCreatePlaylist) onCreatePlaylist();
+                  else onRequireAuth?.();
+                }}
+                className="w-full rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-accent hover:bg-white/10"
+              >
+                + New playlist...
+              </button>
+            )}
+            {playlists.length > 0 && (
+              <div className="my-1 h-px bg-white/10" />
             )}
             {playlists.map((pl) => (
               <button

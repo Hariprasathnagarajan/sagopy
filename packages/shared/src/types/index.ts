@@ -1,6 +1,7 @@
 import type {
   AudioQuality,
   MediaItem,
+  MusicProvider,
   PlaybackRate,
   StreamUrl,
   Track,
@@ -30,7 +31,12 @@ export interface PlayerEngineCallbacks {
  */
 export interface PlayerEngineAdapter {
   init(callbacks: PlayerEngineCallbacks): Promise<void> | void;
-  load(item: MediaItem, resolvedUri: string, autoplay: boolean): Promise<void>;
+  load(
+    item: MediaItem,
+    resolvedUri: string,
+    autoplay: boolean,
+    initialPositionSec?: number,
+  ): Promise<void>;
   play(): Promise<void> | void;
   pause(): Promise<void> | void;
   seek(positionSec: number): Promise<void> | void;
@@ -77,26 +83,64 @@ export function resolveMediaUri(
 }
 
 /**
- * Backward-compatible mapper converting normalized JioSaavn `Track` payloads
- * into unified Sagopy `MediaItem` entries (`source: "online", type: "audio"`).
+ * Extracts `{ provider, rawId }` from an online `MediaItem` or its ID string.
+ * Keeps bare `online:<id>` mapped to `jiosaavn` for full backward compatibility.
+ */
+export function parseOnlineMediaId(
+  input: MediaItem | string,
+): { provider: MusicProvider; rawId: string } | null {
+  if (typeof input !== "string") {
+    if (input.source !== "online") return null;
+    const provider: MusicProvider =
+      input.provider ?? input.trackMeta?.provider ?? (input.id.startsWith("online:ytmusic:") ? "ytmusic" : "jiosaavn");
+    const rawId =
+      input.trackMeta?.id ??
+      input.id.replace(/^online:(ytmusic:|jiosaavn:)?/, "");
+    return rawId ? { provider, rawId } : null;
+  }
+
+  if (input.startsWith("ytmusic:")) {
+    const rawId = input.slice("ytmusic:".length);
+    return rawId ? { provider: "ytmusic", rawId } : null;
+  }
+  if (input.startsWith("online:ytmusic:")) {
+    const rawId = input.slice("online:ytmusic:".length);
+    return rawId ? { provider: "ytmusic", rawId } : null;
+  }
+  if (input.startsWith("online:jiosaavn:")) {
+    const rawId = input.slice("online:jiosaavn:".length);
+    return rawId ? { provider: "jiosaavn", rawId } : null;
+  }
+  if (input.startsWith("online:")) {
+    const rawId = input.slice("online:".length);
+    return rawId ? { provider: "jiosaavn", rawId } : null;
+  }
+  return input ? { provider: "jiosaavn", rawId: input } : null;
+}
+
+/**
+ * Backward-compatible mapper converting normalized JioSaavn or YouTube Music
+ * `Track` payloads into unified Sagopy `MediaItem` entries (`source: "online", type: "audio"`).
  */
 export function trackToMediaItem(
   track: Track,
   preferredQuality: AudioQuality = "320kbps",
 ): MediaItem {
+  const provider: MusicProvider = track.provider ?? "jiosaavn";
   return {
-    id: `online:${track.id}`,
+    id: provider === "ytmusic" ? `online:ytmusic:${track.id}` : `online:${track.id}`,
     title: track.title,
     artist: track.artistName,
     source: "online",
     type: "audio",
+    provider,
     uri: resolveStreamUrl(track, preferredQuality) ?? "",
     coverUrl: track.imageUrl ?? track.imageThumbUrl ?? null,
     duration: track.durationSec,
     albumName: track.album.name,
     accentColor: track.accentColor,
     streamUrls: track.streamUrls,
-    trackMeta: track,
+    trackMeta: { ...track, provider },
   };
 }
 

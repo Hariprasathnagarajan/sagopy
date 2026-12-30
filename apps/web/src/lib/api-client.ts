@@ -1,8 +1,5 @@
 import { useAuthStore, type ApiResponse } from "@sagopy/shared";
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"
-).replace(/\/+$/, "");
+import { API_BASE_URL } from "./api-config";
 
 export class ApiClientError extends Error {
   public readonly status: number;

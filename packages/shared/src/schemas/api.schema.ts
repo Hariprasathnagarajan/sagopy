@@ -3,7 +3,9 @@ import { z } from "zod";
 export const ApiMetaSchema = z.object({
   cached: z.boolean().default(false),
   cacheSource: z.enum(["memory", "redis", "none"]).default("none"),
-  provider: z.enum(["jiosaavn-direct", "saavn-dev"]).optional(),
+  provider: z
+    .enum(["jiosaavn-direct", "saavn-dev", "jiosaavn", "ytmusic", "dual"])
+    .optional(),
   tookMs: z.number().nonnegative().optional(),
 });
 export type ApiMeta = z.infer<typeof ApiMetaSchema>;

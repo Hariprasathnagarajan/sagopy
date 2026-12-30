@@ -5,9 +5,11 @@ import {
   Clock,
   Disc3,
   Heart,
+  ListMusic,
   Loader2,
   Pause,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
@@ -20,6 +22,8 @@ import {
   trackToMediaItem,
   type MediaItem,
   type PlaylistSummary,
+  type SearchProviderFilter,
+  type TrendingPlaylist,
   type TrendingQuery,
 } from "@sagopy/shared";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -32,18 +36,28 @@ import { MediaRow } from "./MediaRow";
 
 const LANGUAGES: Array<{ value: TrendingQuery["language"]; label: string }> = [
   { value: "hindi", label: "Hindi" },
+  { value: "tamil", label: "Tamil" },
   { value: "english", label: "English" },
   { value: "punjabi", label: "Punjabi" },
-  { value: "tamil", label: "Tamil" },
   { value: "telugu", label: "Telugu" },
   { value: "malayalam", label: "Malayalam" },
+];
+
+const PROVIDERS: Array<{ value: SearchProviderFilter; label: string }> = [
+  { value: "all", label: "All Sources" },
+  { value: "jiosaavn", label: "JioSaavn" },
+  { value: "ytmusic", label: "YT Music" },
 ];
 
 export interface StreamViewProps {
   isLiked: (item: MediaItem) => boolean;
   onToggleLike: (item: MediaItem) => void;
   playlists: PlaylistSummary[];
+  isGuestMode?: boolean;
   onAddToPlaylist: (playlistId: string, item: MediaItem) => void;
+  onCreatePlaylist: () => void;
+  onOpenUserPlaylist: (playlistId: string) => void;
+  onOpenFeaturedPlaylist: (playlist: TrendingPlaylist) => void;
   onRequireAuth: () => void;
 }
 
@@ -51,11 +65,15 @@ export function StreamView({
   isLiked,
   onToggleLike,
   playlists,
+  isGuestMode = false,
   onAddToPlaylist,
+  onCreatePlaylist,
+  onOpenUserPlaylist,
+  onOpenFeaturedPlaylist,
   onRequireAuth,
 }: StreamViewProps) {
   const player = usePlayer();
-  const [searchTab, setSearchTab] = useState<"songs" | "albums" | "artists">("songs");
+  const [searchTab, setSearchTab] = useState<"songs" | "albums" | "artists" | "playlists">("songs");
   const search = useSearch({ debounceMs: 320, limit: 24, type: "all" });
   const trending = useTrending("hindi", 20);
 
@@ -80,37 +98,67 @@ export function StreamView({
   const quickPicks = !isSearching ? activeItems.slice(0, 6) : [];
   const heroActive = Boolean(heroItem && player.currentItem?.id === heroItem.id);
   const heroLiked = heroItem ? isLiked(heroItem) : false;
+  const featuredPlaylists = trending.featuredPlaylists;
 
   return (
     <div className="space-y-6">
       {/* Sleek Floating Glass Search Bar */}
-      <GlassCard
-        variant="subtle"
-        padded={false}
-        className="rounded-full border-white/15 bg-white/[0.06] px-2 py-1"
-      >
-        <div className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-glass-muted" />
-          <input
-            id="sagopy-stream-search"
-            type="text"
-            value={search.query}
-            onChange={(e) => search.setQuery(e.target.value)}
-            placeholder="What do you want to play?"
-            className="w-full rounded-full bg-transparent py-2.5 pl-11 pr-10 text-sm text-glass-primary placeholder:text-glass-muted focus:outline-none"
-          />
-          {search.query && (
-            <button
-              type="button"
-              onClick={search.clear}
-              aria-label="Clear search"
-              className="absolute right-2 rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </GlassCard>
+      <div className="space-y-2.5">
+        <GlassCard
+          variant="subtle"
+          padded={false}
+          className="rounded-full border-white/15 bg-white/[0.06] px-2 py-1"
+        >
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-glass-muted" />
+            <input
+              id="sagopy-stream-search"
+              type="text"
+              value={search.query}
+              onChange={(e) => search.setQuery(e.target.value)}
+              placeholder="Search songs, remixes, artists across JioSaavn & YT Music..."
+              className="w-full rounded-full bg-transparent py-2.5 pl-11 pr-10 text-sm text-glass-primary placeholder:text-glass-muted focus:outline-none"
+            />
+            {search.query && (
+              <button
+                type="button"
+                onClick={search.clear}
+                aria-label="Clear search"
+                className="absolute right-2 rounded-full p-1.5 text-glass-muted transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </GlassCard>
+
+        {isSearching && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-1.5">
+              {PROVIDERS.map((entry) => {
+                const selected = search.provider === entry.value;
+                return (
+                  <GlassButton
+                    key={entry.value}
+                    size="xs"
+                    variant={selected ? "accent" : "subtle"}
+                    active={selected}
+                    onClick={() => search.setProvider(entry.value)}
+                  >
+                    {entry.label}
+                  </GlassButton>
+                );
+              })}
+            </div>
+            {search.providerErrors && Object.keys(search.providerErrors).length > 0 && (
+              <span className="text-[11px] text-amber-200/80">
+                Showing available sources (
+                {Object.keys(search.providerErrors).join(", ")} busy)
+              </span>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Language Filter Chips */}
       {!isSearching && (
@@ -320,7 +368,144 @@ export function StreamView({
         </section>
       )}
 
-      {/* Search Results Custom Slot or Spotify Tracklist / Album / Artist Views */}
+      {/* Featured Playlists Carousel / Grid */}
+      {!isSearching && !activeLoading && !activeError && featuredPlaylists.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-base font-semibold tracking-tight text-glass-primary">
+              Featured Playlists
+            </h3>
+            <span className="text-xs text-glass-muted">
+              {featuredPlaylists.length} curated
+            </span>
+          </div>
+          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-4">
+            {featuredPlaylists.slice(0, 8).map((pl) => (
+              <button
+                key={`${pl.provider}-${pl.id}`}
+                type="button"
+                onClick={() => onOpenFeaturedPlaylist(pl)}
+                className="group w-40 shrink-0 text-left sm:w-auto"
+              >
+                <GlassCard
+                  variant="interactive"
+                  padded={false}
+                  className="h-full overflow-hidden rounded-2xl p-3"
+                >
+                  <div className="relative mb-2.5 aspect-square w-full overflow-hidden rounded-xl bg-white/8">
+                    {pl.imageUrl ? (
+                      <img
+                        src={pl.imageUrl}
+                        alt={pl.title}
+                        className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <ListMusic className="h-8 w-8 text-glass-muted" />
+                      </div>
+                    )}
+                    <span className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/55 text-white opacity-0 backdrop-blur-md transition group-hover:opacity-100">
+                      <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" />
+                    </span>
+                  </div>
+                  <p className="truncate text-sm font-semibold text-glass-primary">
+                    {pl.title}
+                  </p>
+                  <p className="truncate text-xs text-glass-muted">
+                    {pl.subtitle || (pl.language ? pl.language.toUpperCase() : "Playlist")}
+                  </p>
+                </GlassCard>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Your Playlists Section (Guest localStorage + Cloud PostgreSQL) */}
+      {!isSearching && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div>
+              <h3 className="text-base font-semibold tracking-tight text-glass-primary">
+                Your Playlists
+              </h3>
+              <p className="text-[11px] text-glass-muted">
+                {isGuestMode
+                  ? "Stored locally in this browser — sign in anytime to sync"
+                  : "Synced with your Sagopy library"}
+              </p>
+            </div>
+            <GlassButton size="xs" variant="accent" onClick={onCreatePlaylist}>
+              <Plus className="h-3.5 w-3.5" />
+              <span>Create Playlist</span>
+            </GlassButton>
+          </div>
+
+          {playlists.length === 0 ? (
+            <GlassCard
+              variant="subtle"
+              className="flex flex-col items-center justify-between gap-3 rounded-2xl border-dashed border-white/15 px-5 py-6 text-center sm:flex-row sm:text-left"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/8 text-accent">
+                  <ListMusic className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-glass-primary">
+                    Build your first playlist
+                  </p>
+                  <p className="text-xs text-glass-muted">
+                    Save favorite songs from JioSaavn and YT Music with the + button.
+                  </p>
+                </div>
+              </div>
+              <GlassButton size="sm" variant="subtle" onClick={onCreatePlaylist}>
+                <Plus className="h-3.5 w-3.5" />
+                <span>New Playlist</span>
+              </GlassButton>
+            </GlassCard>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {playlists.map((pl) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => onOpenUserPlaylist(pl.id)}
+                  className="group text-left"
+                >
+                  <GlassCard
+                    variant="interactive"
+                    padded={false}
+                    className="flex items-center gap-3 rounded-2xl p-2.5"
+                  >
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/12 bg-white/8 text-glass-secondary">
+                      {pl.coverUrl ? (
+                        <img
+                          src={pl.coverUrl}
+                          alt={pl.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <ListMusic className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-glass-primary">
+                        {pl.name}
+                      </p>
+                      <p className="text-[11px] tabular-nums text-glass-muted">
+                        {pl.trackCount} {pl.trackCount === 1 ? "track" : "tracks"}
+                      </p>
+                    </div>
+                  </GlassCard>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Search Results Custom Slot or Spotify Tracklist / Album / Artist / Playlist Views */}
       {isSearching && customSlots.SearchResults ? (
         (() => {
           const CustomResults = customSlots.SearchResults;
@@ -342,9 +527,10 @@ export function StreamView({
                 : `Trending Tracks`}
             </h3>
             {isSearching ? (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {([
                   { key: "songs", label: "Songs", count: activeItems.length },
+                  { key: "playlists", label: "Playlists", count: search.result?.playlists.length ?? 0 },
                   { key: "albums", label: "Albums", count: search.result?.albums.length ?? 0 },
                   { key: "artists", label: "Artists", count: search.result?.artists.length ?? 0 },
                 ] as const).map((tab) => (
@@ -375,7 +561,7 @@ export function StreamView({
               className="flex items-center justify-center gap-2 rounded-3xl py-12 text-sm text-glass-secondary"
             >
               <Loader2 className="h-4 w-4 animate-spin text-accent" />
-              Fetching streams from Sagopy proxy...
+              Searching Sagopy dual music engine...
             </GlassCard>
           )}
 
@@ -389,6 +575,57 @@ export function StreamView({
               </p>
               <p className="text-xs text-glass-muted">{activeError}</p>
             </GlassCard>
+          )}
+
+          {!activeLoading && !activeError && isSearching && searchTab === "playlists" && (
+            (search.result?.playlists.length ?? 0) === 0 ? (
+              <GlassCard variant="subtle" className="rounded-3xl py-12 text-center text-sm text-glass-muted">
+                No playlists matched your query.
+              </GlassCard>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {search.result?.playlists.map((pl) => (
+                  <button
+                    key={`${pl.provider}-${pl.id}`}
+                    type="button"
+                    onClick={() =>
+                      onOpenFeaturedPlaylist({
+                        id: pl.id,
+                        provider: pl.provider,
+                        title: pl.title,
+                        subtitle: pl.description ?? "",
+                        imageUrl: pl.imageUrl,
+                        url: pl.url,
+                        language: pl.language,
+                      })
+                    }
+                    className="group text-left"
+                  >
+                    <GlassCard variant="interactive" padded={false} className="overflow-hidden rounded-2xl p-3">
+                      <div className="mb-2.5 aspect-square w-full overflow-hidden rounded-xl bg-white/8">
+                        {pl.imageUrl ? (
+                          <img
+                            src={pl.imageUrl}
+                            alt={pl.title}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center">
+                            <ListMusic className="h-8 w-8 text-glass-muted" />
+                          </div>
+                        )}
+                      </div>
+                      <p className="truncate text-sm font-semibold text-glass-primary">
+                        {pl.title}
+                      </p>
+                      <p className="truncate text-xs text-glass-muted">
+                        {pl.provider === "ytmusic" ? "YT Music" : "JioSaavn"}
+                      </p>
+                    </GlassCard>
+                  </button>
+                ))}
+              </div>
+            )
           )}
 
           {!activeLoading && !activeError && isSearching && searchTab === "albums" && (
@@ -516,6 +753,7 @@ export function StreamView({
                     onAddToQueue={player.addToQueue}
                     onToggleLike={onToggleLike}
                     onAddToPlaylist={onAddToPlaylist}
+                    onCreatePlaylist={onCreatePlaylist}
                     onRequireAuth={onRequireAuth}
                   />
                 ))}

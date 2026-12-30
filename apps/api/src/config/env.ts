@@ -23,7 +23,22 @@ const EnvSchema = z.object({
     .string()
     .url()
     .default("https://www.jiosaavn.com/api.php"),
+  JIOSAAVN_FALLBACK_URL: z
+    .string()
+    .url()
+    .default("https://saavn.sumit.co/api"),
   JIOSAAVN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+  PIPED_API_INSTANCES: z
+    .string()
+    .default(
+      "https://pipedapi.kavin.rocks,https://api.piped.private.coffee,https://pipedapi.adminforge.de,https://pipedapi.in.projectsegfau.lt",
+    ),
+  INVIDIOUS_API_INSTANCES: z
+    .string()
+    .default(
+      "https://inv.nadeko.net,https://invidious.nerdvpn.de,https://invidious.jing.rocks",
+    ),
+  YTMUSIC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(15000).default(5000),
   CACHE_DEFAULT_TTL_SEC: z.coerce.number().int().min(10).default(300),
   CACHE_MAX_ENTRIES: z.coerce.number().int().min(50).default(1000),
 });
@@ -31,7 +46,16 @@ const EnvSchema = z.object({
 export type AppEnv = Omit<z.infer<typeof EnvSchema>, "JWT_SECRET"> & {
   JWT_SECRET: string;
   corsOriginList: string[];
+  pipedInstanceList: string[];
+  invidiousInstanceList: string[];
 };
+
+function parseCsvUrls(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((entry) => entry.trim().replace(/\/+$/, ""))
+    .filter((entry) => /^https?:\/\//i.test(entry));
+}
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
   const parsed = EnvSchema.safeParse(source);
@@ -69,5 +93,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     ...parsed.data,
     JWT_SECRET: jwtSecret,
     corsOriginList,
+    pipedInstanceList: parseCsvUrls(parsed.data.PIPED_API_INSTANCES),
+    invidiousInstanceList: parseCsvUrls(parsed.data.INVIDIOUS_API_INSTANCES),
   };
 }

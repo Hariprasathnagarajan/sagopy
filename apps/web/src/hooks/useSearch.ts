@@ -1,29 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiResponse, SearchResult } from "@sagopy/shared";
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"
-).replace(/\/+$/, "");
+import type {
+  ApiResponse,
+  SearchProviderFilter,
+  SearchResult,
+} from "@sagopy/shared";
+import { API_BASE_URL } from "@/lib/api-config";
 
 export interface UseSearchOptions {
   debounceMs?: number;
   limit?: number;
   type?: "songs" | "all";
+  initialProvider?: SearchProviderFilter;
 }
 
 export function useSearch(options: UseSearchOptions = {}) {
-  const { debounceMs = 300, limit = 20, type = "songs" } = options;
+  const {
+    debounceMs = 300,
+    limit = 20,
+    type = "songs",
+    initialProvider = "all",
+  } = options;
 
   const [query, setQuery] = useState("");
+  const [provider, setProvider] =
+    useState<SearchProviderFilter>(initialProvider);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const executeSearch = useCallback(
-    async (term: string, page = 1) => {
+    async (
+      term: string,
+      page = 1,
+      activeProvider: SearchProviderFilter = provider,
+    ) => {
       const trimmed = term.trim();
       if (!trimmed) {
         abortRef.current?.abort();
@@ -46,6 +59,7 @@ export function useSearch(options: UseSearchOptions = {}) {
         url.searchParams.set("page", String(page));
         url.searchParams.set("limit", String(limit));
         url.searchParams.set("type", type);
+        url.searchParams.set("provider", activeProvider);
 
         const response = await fetch(url, { signal: controller.signal });
         const payload = (await response.json()) as ApiResponse<SearchResult>;
@@ -66,16 +80,16 @@ export function useSearch(options: UseSearchOptions = {}) {
         }
       }
     },
-    [limit, type],
+    [limit, provider, type],
   );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void executeSearch(query, 1);
+      void executeSearch(query, 1, provider);
     }, debounceMs);
 
     return () => clearTimeout(timer);
-  }, [debounceMs, executeSearch, query]);
+  }, [debounceMs, executeSearch, provider, query]);
 
   useEffect(() => {
     return () => abortRef.current?.abort();
@@ -92,11 +106,19 @@ export function useSearch(options: UseSearchOptions = {}) {
   return {
     query,
     setQuery,
+    provider,
+    setProvider,
     result,
     tracks: result?.tracks ?? [],
+    providersQueried: result?.providersQueried ?? [],
+    providerErrors: result?.providerErrors,
     isLoading,
     error,
-    searchNow: (term: string, page = 1) => executeSearch(term, page),
+    searchNow: (
+      term: string,
+      page = 1,
+      activeProvider: SearchProviderFilter = provider,
+    ) => executeSearch(term, page, activeProvider),
     clear,
   };
 }

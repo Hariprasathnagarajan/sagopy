@@ -67,19 +67,13 @@ export function LibrarySidebar({
               variant="subtle"
               aria-label="Create playlist"
               title="Create playlist"
-              onClick={() => {
-                if (!isAuthenticated) {
-                  onOpenAuth();
-                  return;
-                }
-                setCreating((prev) => !prev);
-              }}
+              onClick={() => setCreating((prev) => !prev)}
             >
               <Plus className="h-3.5 w-3.5" />
             </GlassButton>
           </div>
 
-          {creating && isAuthenticated && (
+          {creating && (
             <form
               onSubmit={(e) => void handleCreate(e)}
               className="mb-3 flex items-center gap-1.5"
@@ -157,18 +151,9 @@ export function LibrarySidebar({
           <div className="my-3 h-px bg-white/10" />
 
           <div className="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5">
-            {!isAuthenticated ? (
-              <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                <p className="text-[11px] leading-relaxed text-glass-muted">
-                  Sign in to sync likes and playlists.
-                </p>
-                <GlassButton size="xs" variant="accent" onClick={onOpenAuth}>
-                  Sign in
-                </GlassButton>
-              </div>
-            ) : playlists.playlists.length === 0 ? (
-              <p className="px-2 py-4 text-center text-xs text-glass-muted">
-                No playlists yet.
+            {playlists.playlists.length === 0 ? (
+              <p className="px-2 py-3 text-center text-xs text-glass-muted">
+                No playlists yet. Click + above to create one.
               </p>
             ) : (
               playlists.playlists.map((pl) => (
@@ -184,8 +169,16 @@ export function LibrarySidebar({
                     playlists.activePlaylist?.id === pl.id && "bg-white/10",
                   )}
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-glass-secondary">
-                    <ListMusic className="h-3.5 w-3.5" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/5 text-glass-secondary">
+                    {pl.coverUrl ? (
+                      <img
+                        src={pl.coverUrl}
+                        alt={pl.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ListMusic className="h-3.5 w-3.5" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-medium text-glass-primary">
@@ -197,6 +190,16 @@ export function LibrarySidebar({
                   </div>
                 </button>
               ))
+            )}
+            {!isAuthenticated && (
+              <div className="mt-2 space-y-2 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                <p className="text-[11px] leading-relaxed text-glass-muted">
+                  Guest playlists stay on this device. Sign in to sync.
+                </p>
+                <GlassButton size="xs" variant="accent" onClick={onOpenAuth}>
+                  Sign in
+                </GlassButton>
+              </div>
             )}
           </div>
         </GlassCard>

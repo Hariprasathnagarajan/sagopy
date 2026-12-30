@@ -5,6 +5,7 @@ import {
   mediaItemToLibraryInput,
   useAuthStore,
   type CreatePlaylistInput,
+  type LibraryTrack,
   type MediaItem,
   type PlaylistDetail,
   type PlaylistSummary,
@@ -12,10 +13,57 @@ import {
 } from "@sagopy/shared";
 import { apiRequest } from "@/lib/api-client";
 
+const GUEST_PLAYLISTS_STORAGE_KEY = "sagopy_guest_playlists_v1";
+
+function readGuestPlaylists(): PlaylistDetail[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_PLAYLISTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as PlaylistDetail[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestPlaylists(list: PlaylistDetail[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      GUEST_PLAYLISTS_STORAGE_KEY,
+      JSON.stringify(list),
+    );
+  } catch {
+    // Ignore storage quota errors gracefully.
+  }
+}
+
+function toSummary(detail: PlaylistDetail): PlaylistSummary {
+  return {
+    id: detail.id,
+    name: detail.name,
+    description: detail.description,
+    coverUrl: detail.coverUrl,
+    isPublic: detail.isPublic,
+    trackCount: detail.tracks.length,
+    updatedAt: detail.updatedAt,
+  };
+}
+
+function makeGuestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `guest_${crypto.randomUUID()}`;
+  }
+  return `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /**
- * PostgreSQL-backed playlist CRUD hook with optimistic UI updates.
+ * Hybrid playlist CRUD hook:
+ * - Guests get instant, full-featured playlists persisted in `localStorage`.
+ * - Authenticated users sync directly with PostgreSQL via `@sagopy/api`.
  */
-export function usePlaylist(onAuthRequired?: () => void) {
+export function usePlaylist(_onAuthRequired?: () => void) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [playlists, setPlaylists] = useState<PlaylistSummary[]>([]);
   const [activePlaylist, setActivePlaylist] = useState<PlaylistDetail | null>(null);
@@ -24,10 +72,15 @@ export function usePlaylist(onAuthRequired?: () => void) {
 
   const refresh = useCallback(async () => {
     if (!useAuthStore.getState().isAuthenticated) {
-      setPlaylists([]);
-      setActivePlaylist(null);
+      const guest = readGuestPlaylists();
+      setPlaylists(guest.map(toSummary));
+      setActivePlaylist((prev) =>
+        prev ? (guest.find((pl) => pl.id === prev.id) ?? null) : null,
+      );
+      setError(null);
       return;
     }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -46,9 +99,11 @@ export function usePlaylist(onAuthRequired?: () => void) {
 
   const fetchPlaylistDetail = useCallback(async (id: string) => {
     if (!useAuthStore.getState().isAuthenticated) {
-      onAuthRequired?.();
-      return null;
+      const found = readGuestPlaylists().find((pl) => pl.id === id) ?? null;
+      setActivePlaylist(found);
+      return found;
     }
+
     setIsLoading(true);
     try {
       const detail = await apiRequest<PlaylistDetail>(`/api/playlists/${id}`);
@@ -60,14 +115,28 @@ export function usePlaylist(onAuthRequired?: () => void) {
     } finally {
       setIsLoading(false);
     }
-  }, [onAuthRequired]);
+  }, []);
 
   const createPlaylist = useCallback(
     async (input: CreatePlaylistInput): Promise<PlaylistSummary | null> => {
       if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
-        return null;
+        const now = new Date().toISOString();
+        const created: PlaylistDetail = {
+          id: makeGuestId(),
+          name: input.name.trim(),
+          description: input.description?.trim() || null,
+          coverUrl: null,
+          isPublic: false,
+          trackCount: 0,
+          updatedAt: now,
+          tracks: [],
+        };
+        const next = [created, ...readGuestPlaylists()];
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        return toSummary(created);
       }
+
       const created = await apiRequest<PlaylistSummary>("/api/playlists", {
         method: "POST",
         body: JSON.stringify(input),
@@ -75,15 +144,41 @@ export function usePlaylist(onAuthRequired?: () => void) {
       setPlaylists((prev) => [created, ...prev]);
       return created;
     },
-    [onAuthRequired],
+    [],
   );
 
   const updatePlaylist = useCallback(
-    async (id: string, input: UpdatePlaylistInput): Promise<PlaylistSummary | null> => {
+    async (
+      id: string,
+      input: UpdatePlaylistInput,
+    ): Promise<PlaylistSummary | null> => {
       if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
+        const current = readGuestPlaylists();
+        let updatedDetail: PlaylistDetail | null = null;
+        const next = current.map((pl) => {
+          if (pl.id !== id) return pl;
+          updatedDetail = {
+            ...pl,
+            ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+            ...(input.description !== undefined
+              ? { description: input.description }
+              : {}),
+            ...(input.coverUrl !== undefined ? { coverUrl: input.coverUrl } : {}),
+            updatedAt: new Date().toISOString(),
+          };
+          return updatedDetail;
+        });
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        if (updatedDetail) {
+          setActivePlaylist((prev) =>
+            prev && prev.id === id ? updatedDetail : prev,
+          );
+          return toSummary(updatedDetail);
+        }
         return null;
       }
+
       const updated = await apiRequest<PlaylistSummary>(`/api/playlists/${id}`, {
         method: "PATCH",
         body: JSON.stringify(input),
@@ -94,15 +189,19 @@ export function usePlaylist(onAuthRequired?: () => void) {
       );
       return updated;
     },
-    [onAuthRequired],
+    [],
   );
 
   const deletePlaylist = useCallback(
     async (id: string) => {
       if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
+        const next = readGuestPlaylists().filter((pl) => pl.id !== id);
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        if (activePlaylist?.id === id) setActivePlaylist(null);
         return;
       }
+
       const prevList = playlists;
       setPlaylists((list) => list.filter((pl) => pl.id !== id));
       if (activePlaylist?.id === id) setActivePlaylist(null);
@@ -113,17 +212,63 @@ export function usePlaylist(onAuthRequired?: () => void) {
         setPlaylists(prevList);
       }
     },
-    [activePlaylist?.id, onAuthRequired, playlists],
+    [activePlaylist?.id, playlists],
   );
 
   const addTrackToPlaylist = useCallback(
     async (playlistId: string, item: MediaItem): Promise<boolean> => {
-      if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
-        return false;
-      }
       const trackInput = mediaItemToLibraryInput(item);
       if (!trackInput) return false;
+
+      if (!useAuthStore.getState().isAuthenticated) {
+        const now = new Date().toISOString();
+        const libTrack: LibraryTrack = {
+          id: `guest_tr_${trackInput.jiosaavnId}`,
+          jiosaavnId: trackInput.jiosaavnId,
+          title: trackInput.title,
+          artistName: trackInput.artistName,
+          albumId: trackInput.albumId ?? null,
+          albumName: trackInput.albumName ?? null,
+          language: trackInput.language,
+          durationSec: trackInput.durationSec,
+          releaseYear: trackInput.releaseYear ?? null,
+          explicit: trackInput.explicit,
+          hasLyrics: trackInput.hasLyrics,
+          imageUrl: trackInput.imageUrl ?? null,
+          imageThumbUrl: trackInput.imageThumbUrl ?? null,
+          accentColor: trackInput.accentColor ?? "#14b8a6",
+          permalinkUrl: trackInput.permalinkUrl ?? null,
+          lastSyncedAt: now,
+        };
+
+        let added = false;
+        const next = readGuestPlaylists().map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          if (pl.tracks.some((entry) => entry.track.jiosaavnId === libTrack.jiosaavnId)) {
+            return pl;
+          }
+          added = true;
+          const nextTracks = [
+            ...pl.tracks,
+            { position: pl.tracks.length, addedAt: now, track: libTrack },
+          ];
+          return {
+            ...pl,
+            coverUrl: pl.coverUrl ?? libTrack.imageUrl ?? null,
+            trackCount: nextTracks.length,
+            updatedAt: now,
+            tracks: nextTracks,
+          };
+        });
+
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        const updatedActive = next.find((pl) => pl.id === playlistId) ?? null;
+        if (activePlaylist?.id === playlistId && updatedActive) {
+          setActivePlaylist(updatedActive);
+        }
+        return added;
+      }
 
       setPlaylists((prev) =>
         prev.map((pl) =>
@@ -150,20 +295,40 @@ export function usePlaylist(onAuthRequired?: () => void) {
         return false;
       }
     },
-    [activePlaylist?.id, fetchPlaylistDetail, onAuthRequired, refresh],
+    [activePlaylist?.id, fetchPlaylistDetail, refresh],
   );
 
   const removeTrackFromPlaylist = useCallback(
     async (playlistId: string, trackId: string) => {
       if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
+        const next = readGuestPlaylists().map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          const nextTracks = pl.tracks
+            .filter((entry) => entry.track.id !== trackId)
+            .map((entry, idx) => ({ ...entry, position: idx }));
+          return {
+            ...pl,
+            tracks: nextTracks,
+            trackCount: nextTracks.length,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        const updatedActive = next.find((pl) => pl.id === playlistId) ?? null;
+        if (activePlaylist?.id === playlistId) {
+          setActivePlaylist(updatedActive);
+        }
         return;
       }
+
       const previous = activePlaylist;
       if (activePlaylist?.id === playlistId) {
         setActivePlaylist({
           ...activePlaylist,
-          tracks: activePlaylist.tracks.filter((entry) => entry.track.id !== trackId),
+          tracks: activePlaylist.tracks.filter(
+            (entry) => entry.track.id !== trackId,
+          ),
           trackCount: Math.max(0, activePlaylist.trackCount - 1),
         });
       }
@@ -177,15 +342,36 @@ export function usePlaylist(onAuthRequired?: () => void) {
         if (previous) setActivePlaylist(previous);
       }
     },
-    [activePlaylist, onAuthRequired, refresh],
+    [activePlaylist, refresh],
   );
 
   const reorderTracks = useCallback(
     async (playlistId: string, orderedTrackIds: string[]) => {
       if (!useAuthStore.getState().isAuthenticated) {
-        onAuthRequired?.();
+        const next = readGuestPlaylists().map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          const map = new Map(pl.tracks.map((entry) => [entry.track.id, entry]));
+          const reordered = orderedTrackIds
+            .map((id, idx) => {
+              const entry = map.get(id);
+              return entry ? { ...entry, position: idx } : null;
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+          return {
+            ...pl,
+            tracks: reordered,
+            updatedAt: new Date().toISOString(),
+          };
+        });
+        writeGuestPlaylists(next);
+        setPlaylists(next.map(toSummary));
+        const updatedActive = next.find((pl) => pl.id === playlistId) ?? null;
+        if (activePlaylist?.id === playlistId) {
+          setActivePlaylist(updatedActive);
+        }
         return;
       }
+
       const previous = activePlaylist;
       if (activePlaylist?.id === playlistId) {
         const map = new Map(
@@ -209,13 +395,14 @@ export function usePlaylist(onAuthRequired?: () => void) {
         if (previous) setActivePlaylist(previous);
       }
     },
-    [activePlaylist, onAuthRequired],
+    [activePlaylist],
   );
 
   return {
     playlists,
     activePlaylist,
     setActivePlaylist,
+    isGuestMode: !isAuthenticated,
     isLoading,
     error,
     refresh,

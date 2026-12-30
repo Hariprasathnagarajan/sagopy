@@ -8,8 +8,17 @@ import type { LibraryTrackInput } from "../schemas/library.schema.js";
 export function mediaItemToLibraryInput(item: MediaItem): LibraryTrackInput | null {
   if (item.source !== "online") return null;
   const track = item.trackMeta;
-  const jiosaavnId = track?.id ?? item.id.replace(/^online:/, "");
-  if (!jiosaavnId) return null;
+  const provider =
+    item.provider ??
+    track?.provider ??
+    (item.id.startsWith("online:ytmusic:") ? "ytmusic" : "jiosaavn");
+  const rawId =
+    track?.id ?? item.id.replace(/^online:(ytmusic:|jiosaavn:)?/, "");
+  if (!rawId) return null;
+  const jiosaavnId =
+    provider === "ytmusic" && !rawId.startsWith("ytmusic:")
+      ? `ytmusic:${rawId}`
+      : rawId;
 
   return {
     jiosaavnId,

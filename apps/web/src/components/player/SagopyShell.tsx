@@ -2,11 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Library, Music2, Radio, User } from "lucide-react";
-import { cn, usePlayerStore, type LibraryTrack } from "@sagopy/shared";
+import {
+  cn,
+  usePlayerStore,
+  type LibraryTrack,
+  type TrendingPlaylist,
+} from "@sagopy/shared";
 import { LiquidNavbar, type LiquidNavItem } from "@/components/ui/liquid-glass-navbar";
 import { GlassButton } from "@/components/ui/glass-button";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { createWebAudioAdapter } from "@/lib/audio-adapter";
+import { resolveOnlineStream } from "@/lib/stream-resolver";
 import { resolveLibraryBatch, resolveLibraryTrack } from "@/lib/track-loader";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useLocalMedia } from "@/hooks/useLocalMedia";
@@ -22,6 +28,8 @@ import { MiniPlayerBar } from "./MiniPlayerBar";
 import { NowPlayingModal } from "./NowPlayingModal";
 import { QueueDrawer } from "./QueueDrawer";
 import { LibraryDrawer, type LibrarySection } from "./LibraryDrawer";
+import { CreatePlaylistModal } from "./CreatePlaylistModal";
+import { RemotePlaylistModal } from "./RemotePlaylistModal";
 
 type TabKey = "stream" | "music" | "profile";
 
@@ -78,6 +86,9 @@ export function SagopyShell() {
   const [librarySection, setLibrarySection] = useState<LibrarySection>("likes");
   const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [createPlaylistOpen, setCreatePlaylistOpen] = useState(false);
+  const [selectedFeaturedPlaylist, setSelectedFeaturedPlaylist] =
+    useState<TrendingPlaylist | null>(null);
   const [loadingTrackId, setLoadingTrackId] = useState<string | null>(null);
 
   const auth = useAuth();
@@ -86,6 +97,7 @@ export function SagopyShell() {
     setLibrarySection(section);
     setLibraryOpen(true);
   };
+  const openCreatePlaylist = () => setCreatePlaylistOpen(true);
 
   const likes = useLikes(openAuth);
   const playlists = usePlaylist(openAuth);
@@ -94,6 +106,9 @@ export function SagopyShell() {
   const {
     registerAdapter,
     unregisterAdapter,
+    setStreamResolver,
+    preloadCurrentItem,
+    isHydrated,
     playMedia,
     audioQuality,
     currentItem,
@@ -102,10 +117,25 @@ export function SagopyShell() {
   } = usePlayer();
   const localMedia = useLocalMedia();
 
+  // Mount HTML5 audio adapter & dynamic stream resolver for fresh CDN URLs.
   useEffect(() => {
+    setStreamResolver(resolveOnlineStream);
     registerAdapter(createWebAudioAdapter());
-    return () => unregisterAdapter();
-  }, [registerAdapter, unregisterAdapter]);
+    return () => {
+      setStreamResolver(null);
+      unregisterAdapter();
+    };
+  }, [registerAdapter, setStreamResolver, unregisterAdapter]);
+
+  // Preload persisted online track paused at saved position after refresh.
+  const preloadedOnceRef = useRef(false);
+  useEffect(() => {
+    if (!isHydrated || preloadedOnceRef.current) return;
+    if (currentItem) {
+      preloadedOnceRef.current = true;
+      void preloadCurrentItem();
+    }
+  }, [currentItem, isHydrated, preloadCurrentItem]);
 
   // Auto-log online track plays once playback crosses 10 seconds (deduped per track session).
   const loggedItemRef = useRef<string | null>(null);
@@ -160,6 +190,14 @@ export function SagopyShell() {
     [handlePlayLibraryTrack],
   );
 
+  const handleOpenUserPlaylist = useCallback(
+    (playlistId: string) => {
+      void playlists.fetchPlaylistDetail(playlistId);
+      openLibrary("playlists");
+    },
+    [playlists],
+  );
+
   const showMiniPlayer = Boolean(currentItem);
 
   return (
@@ -181,7 +219,7 @@ export function SagopyShell() {
             <GlassButton
               size="sm"
               variant="subtle"
-              onClick={() => openLibrary("likes")}
+              onClick={() => openLibrary("playlists")}
               aria-label="Open library"
             >
               <Library className="h-3.5 w-3.5" />
@@ -246,9 +284,13 @@ export function SagopyShell() {
                 isLiked={likes.isLiked}
                 onToggleLike={(item) => void likes.toggleLike(item)}
                 playlists={playlists.playlists}
+                isGuestMode={playlists.isGuestMode}
                 onAddToPlaylist={(playlistId, item) =>
                   void playlists.addTrackToPlaylist(playlistId, item)
                 }
+                onCreatePlaylist={openCreatePlaylist}
+                onOpenUserPlaylist={handleOpenUserPlaylist}
+                onOpenFeaturedPlaylist={setSelectedFeaturedPlaylist}
                 onRequireAuth={openAuth}
               />
             )}
@@ -280,6 +322,7 @@ export function SagopyShell() {
         onAddToPlaylist={(playlistId, item) =>
           void playlists.addTrackToPlaylist(playlistId, item)
         }
+        onCreatePlaylist={openCreatePlaylist}
         onRequireAuth={openAuth}
         onExpand={() => setNowPlayingOpen(true)}
         onOpenQueue={() => setQueueOpen(true)}
@@ -294,6 +337,7 @@ export function SagopyShell() {
         onAddToPlaylist={(playlistId, item) =>
           void playlists.addTrackToPlaylist(playlistId, item)
         }
+        onCreatePlaylist={openCreatePlaylist}
         onRequireAuth={openAuth}
       />
       <QueueDrawer open={queueOpen} onClose={() => setQueueOpen(false)} />
@@ -311,6 +355,23 @@ export function SagopyShell() {
           void handlePlayLibraryTrack(track, siblings)
         }
         onPlayAll={(tracks) => void handlePlayAllLibrary(tracks)}
+      />
+      <CreatePlaylistModal
+        open={createPlaylistOpen}
+        isGuestMode={playlists.isGuestMode}
+        onClose={() => setCreatePlaylistOpen(false)}
+        onCreate={(input) => playlists.createPlaylist({ ...input, isPublic: false })}
+      />
+      <RemotePlaylistModal
+        playlist={selectedFeaturedPlaylist}
+        onClose={() => setSelectedFeaturedPlaylist(null)}
+        isLiked={likes.isLiked}
+        onToggleLike={(item) => void likes.toggleLike(item)}
+        playlists={playlists.playlists}
+        onAddToPlaylist={(playlistId, item) =>
+          void playlists.addTrackToPlaylist(playlistId, item)
+        }
+        onCreatePlaylist={openCreatePlaylist}
       />
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} auth={auth} />
     </div>

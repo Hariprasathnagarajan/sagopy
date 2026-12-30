@@ -18,6 +18,7 @@ export const healthRoutes: FastifyPluginAsync<HealthRouteOptions> = async (
         status: "ok",
         service: "sagopy-api",
         provider: opts.jiosaavn.providerName,
+        providers: ["jiosaavn", "ytmusic"],
         uptimeSec: Math.round(process.uptime()),
         cache: opts.cache.getStats(),
       },

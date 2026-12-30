@@ -2,10 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ApiResponse, TrendingFeed, TrendingQuery } from "@sagopy/shared";
-
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000"
-).replace(/\/+$/, "");
+import { API_BASE_URL } from "@/lib/api-config";
 
 export function useTrending(
   initialLanguage: TrendingQuery["language"] = "hindi",
@@ -51,12 +48,17 @@ export function useTrending(
     void refresh(language);
   }, [language, refresh]);
 
+  const featuredPlaylists = feed?.featuredPlaylists?.length
+    ? feed.featuredPlaylists
+    : (feed?.playlists ?? []);
+
   return {
     language,
     setLanguage,
     feed,
     tracks: feed?.tracks ?? [],
-    featuredPlaylists: feed?.featuredPlaylists ?? [],
+    featuredPlaylists,
+    playlists: featuredPlaylists,
     isLoading,
     error,
     refresh,

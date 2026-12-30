@@ -9,6 +9,7 @@ import type { AppEnv } from "./config/env.js";
 import { AppError } from "./lib/errors.js";
 import { CacheService } from "./services/cache.service.js";
 import { JioSaavnService } from "./services/jiosaavn.service.js";
+import { YTMusicService } from "./services/ytmusic.service.js";
 import { healthRoutes } from "./routes/health.routes.js";
 import { musicRoutes } from "./routes/music.routes.js";
 import { authRoutes } from "./routes/auth.routes.js";
@@ -75,6 +76,7 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
     maxEntries: env.CACHE_MAX_ENTRIES,
   });
   const jiosaavn = new JioSaavnService(env);
+  const ytmusic = new YTMusicService(env);
 
   app.setNotFoundHandler((request, reply) => {
     const body: ApiErrorBody = {
@@ -139,6 +141,7 @@ export async function buildApp(env: AppEnv): Promise<BuiltApp> {
   await app.register(musicRoutes, {
     cache,
     jiosaavn,
+    ytmusic,
     defaultTtlSec: env.CACHE_DEFAULT_TTL_SEC,
   });
   await app.register(authRoutes);
